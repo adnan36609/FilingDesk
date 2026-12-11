@@ -1,0 +1,214 @@
+import { sql } from "drizzle-orm";
+import { db } from "@/db";
+import type { CitationSnapshot, RetrievalTraceSnapshot } from "@/types/rag";
+import { embedQuery } from "./gemini";
+
+export interface RetrievalOptions {
+  query: string;
+  ticker?: string | null;
+  fiscalYear?: number | null;
+  topK?: number;
+  rrfK?: number;
+  mode?: "hybrid" | "vector_only";
+}
+
+export interface RetrievalResult {
+  citations: CitationSnapshot[];
+  trace: RetrievalTraceSnapshot;
+  hasEvidence: boolean;
+}
+
+type CandidateRow = {
+  [key: string]: unknown;
+  id: string;
+  documentId: string;
+  ticker: string;
+  companyName: string;
+  fiscalYear: number;
+  filingType: string;
+  itemSection: string;
+  chunkIndex: number;
+  content: string;
+  vectorRank: number | null;
+  ftsRank: number | null;
+  rrfScore: number;
+};
+
+type NeighborRow = {
+  [key: string]: unknown;
+  chunk_index: number;
+  content: string;
+};
+
+function extractRows<T>(result: unknown): T[] {
+  if (Array.isArray(result)) return result as T[];
+  if (result && typeof result === "object" && "rows" in result && Array.isArray((result as { rows: unknown }).rows)) {
+    return (result as { rows: T[] }).rows;
+  }
+  return [];
+}
+
+export async function retrieveHybridChunks(
+  options: RetrievalOptions
+): Promise<RetrievalResult> {
+  const {
+    query,
+    ticker = null,
+    fiscalYear = null,
+    topK = 5,
+    rrfK = 60,
+    mode = "hybrid",
+  } = options;
+
+  const t0 = performance.now();
+  const queryEmbedding = await embedQuery(query);
+  const tEmbed = performance.now();
+
+  const vectorLiteral = `[${queryEmbedding.join(",")}]`;
+  const isHybrid = mode === "hybrid";
+
+  const filterClauses = [sql`1 = 1`];
+  if (ticker && ticker !== "ALL") {
+    filterClauses.push(sql`c.ticker = ${ticker.toUpperCase()}`);
+  }
+  if (fiscalYear && !Number.isNaN(fiscalYear)) {
+    filterClauses.push(sql`c.fiscal_year = ${fiscalYear}`);
+  }
+  const whereSql = sql.join(filterClauses, sql` AND `);
+
+  const rawRows = await db.execute<CandidateRow>(sql`
+    WITH filtered_chunks AS (
+      SELECT
+        c.id,
+        c.document_id AS "documentId",
+        c.ticker,
+        d.company_name AS "companyName",
+        c.fiscal_year AS "fiscalYear",
+        d.filing_type AS "filingType",
+        c.item_section AS "itemSection",
+        c.chunk_index AS "chunkIndex",
+        c.content,
+        c.embedding,
+        c.search_vector
+      FROM chunks c
+      INNER JOIN documents d ON d.id = c.document_id
+      WHERE ${whereSql}
+    ),
+    vec_ranked AS (
+      SELECT
+        id,
+        ROW_NUMBER() OVER (ORDER BY embedding <=> ${vectorLiteral}::vector) AS vec_rank
+      FROM filtered_chunks
+      ORDER BY embedding <=> ${vectorLiteral}::vector
+      LIMIT 20
+    ),
+    fts_ranked AS (
+      SELECT
+        id,
+        ROW_NUMBER() OVER (
+          ORDER BY ts_rank_cd(search_vector, websearch_to_tsquery('english', ${query})) DESC
+        ) AS fts_rank
+      FROM filtered_chunks
+      WHERE ${isHybrid ? sql`search_vector @@ websearch_to_tsquery('english', ${query})` : sql`FALSE`}
+      ORDER BY ts_rank_cd(search_vector, websearch_to_tsquery('english', ${query})) DESC
+      LIMIT 20
+    ),
+    fused AS (
+      SELECT
+        fc.id,
+        fc."documentId",
+        fc.ticker,
+        fc."companyName",
+        fc."fiscalYear",
+        fc."filingType",
+        fc."itemSection",
+        fc."chunkIndex",
+        fc.content,
+        vr.vec_rank::int AS "vectorRank",
+        ${isHybrid ? sql`fr.fts_rank::int` : sql`NULL::int`} AS "ftsRank",
+        (
+          CASE WHEN vr.vec_rank IS NOT NULL
+            THEN 1.0 / (${rrfK} + vr.vec_rank)
+            ELSE 0.0
+          END
+          +
+          ${isHybrid
+      ? sql`CASE WHEN fr.fts_rank IS NOT NULL THEN 1.0 / (${rrfK} + fr.fts_rank) ELSE 0.0 END`
+      : sql`0.0`
+    }
+        )::float AS "rrfScore"
+      FROM filtered_chunks fc
+      LEFT JOIN vec_ranked vr ON vr.id = fc.id
+      LEFT JOIN fts_ranked fr ON fr.id = fc.id
+      WHERE vr.id IS NOT NULL ${isHybrid ? sql`OR fr.id IS NOT NULL` : sql``}
+    )
+    SELECT
+      id,
+      "documentId",
+      ticker,
+      "companyName",
+      "fiscalYear",
+      "filingType",
+      "itemSection",
+      "chunkIndex",
+      content,
+      "vectorRank",
+      "ftsRank",
+      "rrfScore"
+    FROM fused
+    ORDER BY "rrfScore" DESC
+    LIMIT ${topK};
+  `);
+
+  const tSearch = performance.now();
+  const candidates = extractRows<CandidateRow>(rawRows);
+
+  const citations: CitationSnapshot[] = [];
+  for (let i = 0; i < candidates.length; i++) {
+    const item = candidates[i];
+    const neighborsRaw = await db.execute<NeighborRow>(sql`
+      SELECT chunk_index, content
+      FROM chunks
+      WHERE document_id = ${item.documentId}::uuid
+        AND chunk_index IN (${item.chunkIndex - 1}, ${item.chunkIndex + 1})
+    `);
+
+    const neighborList = extractRows<NeighborRow>(neighborsRaw);
+    const prevRow = neighborList.find((r) => r.chunk_index === item.chunkIndex - 1);
+    const nextRow = neighborList.find((r) => r.chunk_index === item.chunkIndex + 1);
+
+    citations.push({
+      citationNumber: i + 1,
+      chunkId: item.id,
+      documentId: item.documentId,
+      ticker: item.ticker,
+      companyName: item.companyName,
+      fiscalYear: item.fiscalYear,
+      filingType: item.filingType,
+      itemSection: item.itemSection,
+      chunkIndex: item.chunkIndex,
+      content: item.content,
+      prevContent: prevRow?.content ?? null,
+      nextContent: nextRow?.content ?? null,
+      vectorRank: item.vectorRank,
+      ftsRank: item.ftsRank,
+      rrfScore: Number(item.rrfScore.toFixed(6)),
+    });
+  }
+
+  const hasEvidence = citations.length > 0 && citations[0].rrfScore > 0;
+
+  const trace: RetrievalTraceSnapshot = {
+    query,
+    filters: { ticker, fiscalYear },
+    latencyMs: {
+      embedding: Math.round(tEmbed - t0),
+      hybridSearch: Math.round(tSearch - tEmbed),
+      totalRetrieval: Math.round(tSearch - t0),
+    },
+    candidateCount: citations.length,
+    insufficientEvidence: !hasEvidence,
+  };
+
+  return { citations, trace, hasEvidence };
+}
