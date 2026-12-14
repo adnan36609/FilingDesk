@@ -9,6 +9,10 @@ import {
     INSUFFICIENT_EVIDENCE_MESSAGE,
     validateCitations,
 } from "@/lib/citations";
+import {
+    buildConversationalResponse,
+    classifyConversational,
+} from "@/lib/greetings";
 import type { StreamEvent } from "@/types/rag";
 
 export const runtime = "nodejs";
@@ -101,6 +105,47 @@ export async function POST(req: NextRequest) {
                     role: "user",
                     content: query,
                 });
+
+                // Conversational greetings / thanks: reply helpfully without
+                // running retrieval or tripping the fail-closed refusal.
+                const conversationalKind = classifyConversational(query);
+                if (conversationalKind) {
+                    const responseText =
+                        buildConversationalResponse(conversationalKind);
+
+                    sendEvent({
+                        type: "citations",
+                        citations: [],
+                        insufficientEvidence: false,
+                    });
+
+                    const [savedGreeting] = await db
+                        .insert(messages)
+                        .values({
+                            chatId: activeChatId,
+                            role: "assistant",
+                            content: responseText,
+                            insufficientEvidence: false,
+                            citations: [],
+                            retrievalTrace: null,
+                        })
+                        .returning();
+
+                    sendEvent({
+                        type: "token",
+                        delta: responseText,
+                    });
+                    sendEvent({
+                        type: "done",
+                        chatId: activeChatId,
+                        messageId: savedGreeting.id,
+                        finalText: responseText,
+                        insufficientEvidence: false,
+                        citations: [],
+                    });
+                    controller.close();
+                    return;
+                }
 
                 sendEvent({
                     type: "status",
