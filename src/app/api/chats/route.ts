@@ -3,6 +3,11 @@ import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { chats, messages } from "@/db/schema";
 import { attachSessionCookie, getSessionUser } from "@/lib/session";
+import { clientIp, rateLimitResponse, writeRateLimiter } from "@/lib/rateLimit";
+import {
+  ChatsRequestSchema,
+  formatValidationError,
+} from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -48,20 +53,39 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json().catch(() => ({}))) as {
-      title?: string;
-      filterTicker?: string | null;
-      filterFiscalYear?: number | null;
-    };
+    const ip = clientIp(req);
+    const limit = writeRateLimiter.check(ip);
+    if (!limit.allowed) {
+      return rateLimitResponse(limit);
+    }
+
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid request body" },
+        { status: 400 }
+      );
+    }
+
+    const result = ChatsRequestSchema.safeParse(body);
+    if (!result.success) {
+      return NextResponse.json(
+        formatValidationError(result.error),
+        { status: 400 }
+      );
+    }
 
     const { user, shouldSetCookie } = await getSessionUser(req);
+    const { title, filterTicker, filterFiscalYear } = result.data;
     const [created] = await db
       .insert(chats)
       .values({
         userId: user.id,
-        title: body.title?.trim() || "New Filing Analysis",
-        filterTicker: body.filterTicker ?? null,
-        filterFiscalYear: body.filterFiscalYear ?? null,
+        title: title?.trim() || "New Filing Analysis",
+        filterTicker: filterTicker ?? null,
+        filterFiscalYear: filterFiscalYear ?? null,
       })
       .returning();
 
@@ -78,6 +102,12 @@ export async function POST(req: NextRequest) {
 
 export async function DELETE(req: NextRequest) {
   try {
+    const ip = clientIp(req);
+    const limit = writeRateLimiter.check(ip);
+    if (!limit.allowed) {
+      return rateLimitResponse(limit);
+    }
+
     const chatId = req.nextUrl.searchParams.get("chatId");
     if (!chatId) {
       return NextResponse.json({ error: "chatId is required" }, { status: 400 });

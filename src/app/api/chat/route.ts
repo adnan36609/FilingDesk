@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { chats, messages } from "@/db/schema";
 import { getSessionUser } from "@/lib/session";
+import { clientIp, rateLimitResponse, writeRateLimiter } from "@/lib/rateLimit";
 import { ai, GENERATION_MODEL } from "@/lib/gemini";
 import { retrieveHybridChunks } from "@/lib/retrieval";
 import {
@@ -13,17 +14,11 @@ import {
     buildConversationalResponse,
     classifyConversational,
 } from "@/lib/greetings";
+import { ChatRequestSchema, formatValidationError } from "@/lib/validation";
 import type { StreamEvent } from "@/types/rag";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
-
-interface ChatRequestBody {
-    chatId?: string | null;
-    query: string;
-    ticker?: string | null;
-    fiscalYear?: number | null;
-}
 
 function sanitizeStreamChunk(piece: string, maxCitations: number): string {
     return piece.replace(/\[(\d+)\]/g, (match, numStr) => {
@@ -33,15 +28,31 @@ function sanitizeStreamChunk(piece: string, maxCitations: number): string {
 }
 
 export async function POST(req: NextRequest) {
-    const body = (await req.json()) as ChatRequestBody;
-    const query = body.query?.trim();
+    const ip = clientIp(req);
+    const limit = writeRateLimiter.check(ip);
+    if (!limit.allowed) {
+        return rateLimitResponse(limit);
+    }
 
-    if (!query) {
-        return new Response(JSON.stringify({ error: "Query is required" }), {
+    let body: unknown;
+    try {
+        body = await req.json();
+    } catch {
+        return new Response(JSON.stringify({ error: "Invalid request body" }), {
             status: 400,
             headers: { "Content-Type": "application/json" },
         });
     }
+
+    const result = ChatRequestSchema.safeParse(body);
+    if (!result.success) {
+        return new Response(JSON.stringify(formatValidationError(result.error)), {
+            status: 400,
+            headers: { "Content-Type": "application/json" },
+        });
+    }
+
+    const { query, chatId, ticker, fiscalYear } = result.data;
 
     const encoder = new TextEncoder();
 
@@ -55,15 +66,15 @@ export async function POST(req: NextRequest) {
                 const { user: sessionUser } = await getSessionUser(req);
                 const activeUserId = sessionUser.id;
 
-                let activeChatId = body.chatId;
+                let activeChatId = chatId;
                 if (!activeChatId) {
                     const [createdChat] = await db
                         .insert(chats)
                         .values({
                             userId: activeUserId,
                             title: query.slice(0, 60),
-                            filterTicker: body.ticker ?? null,
-                            filterFiscalYear: body.fiscalYear ?? null,
+                            filterTicker: ticker ?? null,
+                            filterFiscalYear: fiscalYear ?? null,
                         })
                         .returning();
                     activeChatId = createdChat.id;
@@ -81,8 +92,8 @@ export async function POST(req: NextRequest) {
                             .values({
                                 userId: activeUserId,
                                 title: query.slice(0, 60),
-                                filterTicker: body.ticker ?? null,
-                                filterFiscalYear: body.fiscalYear ?? null,
+                                filterTicker: ticker ?? null,
+                                filterFiscalYear: fiscalYear ?? null,
                             })
                             .returning();
                         activeChatId = createdChat.id;
@@ -91,8 +102,8 @@ export async function POST(req: NextRequest) {
                             .update(chats)
                             .set({
                                 updatedAt: new Date(),
-                                filterTicker: body.ticker ?? null,
-                                filterFiscalYear: body.fiscalYear ?? null,
+                                filterTicker: ticker ?? null,
+                                filterFiscalYear: fiscalYear ?? null,
                             })
                             .where(
                                 and(eq(chats.id, activeChatId), eq(chats.userId, activeUserId))
@@ -155,8 +166,8 @@ export async function POST(req: NextRequest) {
 
                 const { citations, trace, hasEvidence } = await retrieveHybridChunks({
                     query,
-                    ticker: body.ticker,
-                    fiscalYear: body.fiscalYear,
+                    ticker: ticker,
+                    fiscalYear: fiscalYear,
                     topK: 5,
                     mode: "hybrid",
                 });
