@@ -31,9 +31,9 @@ export function PointerAura() {
     };
 
     const tick = () => {
-      x += (targetX - x) * 0.08;
-      y += (targetY - y) * 0.08;
-      el.style.background = `radial-gradient(600px circle at ${x}px ${y}px, var(--aura-color), transparent 65%)`;
+      x += (targetX - x) * 0.11;
+      y += (targetY - y) * 0.11;
+      el.style.background = `radial-gradient(680px circle at ${x}px ${y}px, var(--aura-color), transparent 65%), radial-gradient(420px circle at ${x}px ${y}px, var(--aura-secondary-color), transparent 70%)`;
       raf = requestAnimationFrame(tick);
     };
 
@@ -50,7 +50,7 @@ export function PointerAura() {
     <div
       ref={ref}
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 z-0 overflow-hidden"
+      className="pointer-aura pointer-events-none fixed inset-0 z-0 overflow-hidden"
     />
   );
 }
