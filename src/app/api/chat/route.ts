@@ -15,6 +15,7 @@ import {
     classifyConversational,
 } from "@/lib/greetings";
 import { ChatRequestSchema, formatValidationError } from "@/lib/validation";
+import { deriveThreadTitle, isDefaultThreadTitle } from "@/lib/thread-title";
 import type { StreamEvent } from "@/types/rag";
 
 export const runtime = "nodejs";
@@ -72,7 +73,7 @@ export async function POST(req: NextRequest) {
                         .insert(chats)
                         .values({
                             userId: activeUserId,
-                            title: query.slice(0, 60),
+                            title: deriveThreadTitle(query),
                             filterTicker: ticker ?? null,
                             filterFiscalYear: fiscalYear ?? null,
                         })
@@ -91,7 +92,7 @@ export async function POST(req: NextRequest) {
                             .insert(chats)
                             .values({
                                 userId: activeUserId,
-                                title: query.slice(0, 60),
+                                title: deriveThreadTitle(query),
                                 filterTicker: ticker ?? null,
                                 filterFiscalYear: fiscalYear ?? null,
                             })
@@ -104,6 +105,9 @@ export async function POST(req: NextRequest) {
                                 updatedAt: new Date(),
                                 filterTicker: ticker ?? null,
                                 filterFiscalYear: fiscalYear ?? null,
+                                ...(isDefaultThreadTitle(existingChat.title)
+                                    ? { title: deriveThreadTitle(query) }
+                                    : {}),
                             })
                             .where(
                                 and(eq(chats.id, activeChatId), eq(chats.userId, activeUserId))
@@ -323,11 +327,15 @@ export async function POST(req: NextRequest) {
 
                 controller.close();
             } catch (err: unknown) {
-                const message =
-                    err instanceof Error
-                        ? err.message
-                        : "Unexpected error during chat stream";
-                sendEvent({ type: "error", message });
+                // Never leak raw internal errors (SQL, driver params, UUIDs,
+                // provider payloads) to the client — log server-side and
+                // send a clean, user-safe message over the stream.
+                console.error("POST /api/chat stream error:", err);
+                sendEvent({
+                    type: "error",
+                    message:
+                        "Something went wrong while answering. Please try again.",
+                });
                 controller.close();
             }
         },

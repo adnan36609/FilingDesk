@@ -1,6 +1,5 @@
 "use client";
 
-import { useMemo } from "react";
 import { motion } from "framer-motion";
 import { cn } from "@/lib/utils";
 import type { CitationSnapshot } from "@/types/rag";
@@ -11,77 +10,11 @@ interface CitationPillProps {
   onSelect: (citation: CitationSnapshot) => void;
 }
 
-function extractNumericSeries(content: string): number[] {
-  const hasMarkdownTable = /\|.*\|/.test(content);
-  if (!hasMarkdownTable) return [];
-
-  const matches = content.match(/\$?\s*-?\d{1,3}(?:,\d{3})*(?:\.\d+)?%?/g) ?? [];
-  const parsed = matches
-    .map((raw) => {
-      const cleaned = raw.replace(/[$,%\s]/g, "");
-      const num = Number(cleaned);
-      // Filter out 4-digit calendar years (e.g., 2023..2027) so financial metrics stand out
-      if (!Number.isFinite(num) || (num >= 2018 && num <= 2030 && Number.isInteger(num))) {
-        return null;
-      }
-      return num;
-    })
-    .filter((n): n is number => n !== null);
-
-  return parsed.slice(0, 12);
-}
-
-function MiniSparkline({ data }: { data: number[] }) {
-  if (data.length < 3) return null;
-
-  const min = Math.min(...data);
-  const max = Math.max(...data);
-  const span = max - min || 1;
-  const width = 220;
-  const height = 28;
-
-  const points = data
-    .map((val, idx) => {
-      const x = (idx / (data.length - 1)) * width;
-      const y = height - ((val - min) / span) * (height - 6) - 3;
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
-
-  return (
-    <div className="mt-2 rounded border bg-muted/40 px-2 py-1.5">
-      <div className="mb-1 flex items-center justify-between text-[9px] font-medium uppercase tracking-wider text-muted-foreground">
-        <span>Table Series Preview</span>
-        <span className="font-mono">{data.length} pts</span>
-      </div>
-      <svg
-        viewBox={`0 0 ${width} ${height}`}
-        className="h-7 w-full overflow-visible text-primary"
-        aria-hidden="true"
-      >
-        <polyline
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.75"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          points={points}
-        />
-      </svg>
-    </div>
-  );
-}
-
 export function CitationPill({
   citation,
   isSelected,
   onSelect,
 }: CitationPillProps) {
-  const series = useMemo(
-    () => extractNumericSeries(citation.content),
-    [citation.content]
-  );
-
   return (
     <div className="group relative inline-flex">
       <motion.button
@@ -127,8 +60,6 @@ export function CitationPill({
         <p className="mt-1.5 line-clamp-3 text-[11px] leading-relaxed text-muted-foreground">
           {citation.content.slice(0, 220)}…
         </p>
-
-        <MiniSparkline data={series} />
 
         <div className="mt-2 flex items-center justify-between border-t pt-1.5 font-mono text-[10px] text-muted-foreground">
           <span>Vec: {citation.vectorRank ? `#${citation.vectorRank}` : "—"}</span>

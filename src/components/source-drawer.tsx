@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   Activity,
@@ -38,13 +38,68 @@ function isTableSeparatorRow(line: string): boolean {
   return /^\|?[\s:|-]+\|?$/.test(trimmed) && trimmed.includes("-");
 }
 
+function isNumericCell(cell: string): boolean {
+  const trimmed = cell.trim();
+  return (
+    trimmed === "—" ||
+    trimmed === "-" ||
+    /^[$€£¥]?-?\d{1,3}(,\d{3})*(\.\d+)?%?$/.test(trimmed) ||
+    /^[$€£¥]?-?\d+(\.\d+)?%?$/.test(trimmed)
+  );
+}
+
+/**
+ * Chunks begin with an internal bracketed header line such as
+ * "[AAPL | FY2025 | ITEM 7. MD&A]" — redundant in the drawer, whose
+ * header card already shows ticker, fiscal year, and section.
+ */
+function stripPassageHeader(text: string): string {
+  return text.replace(/^\s*\[[^\]\n]+\]\s*\n/, "");
+}
+
+/** Render inline markdown links / bare URLs as real anchors; rest verbatim. */
+function renderInline(text: string): ReactNode[] {
+  return text
+    .split(/(\[[^\]]+\]\(https?:[^)\s]+\)|https?:\/\/[^\s)]+)/g)
+    .map((part, idx) => {
+      const markdownLink = /^\[([^\]]+)\]\((https?:[^)\s]+)\)$/.exec(part);
+      if (markdownLink) {
+        return (
+          <a
+            key={idx}
+            href={markdownLink[2]}
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium break-all text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+          >
+            {markdownLink[1]}
+          </a>
+        );
+      }
+      if (/^https?:\/\//.test(part)) {
+        return (
+          <a
+            key={idx}
+            href={part}
+            target="_blank"
+            rel="noreferrer"
+            className="font-medium break-all text-primary underline decoration-primary/40 underline-offset-2 hover:decoration-primary"
+          >
+            {part}
+          </a>
+        );
+      }
+      return <Fragment key={idx}>{part}</Fragment>;
+    });
+}
+
 /**
  * Renders passage text verbatim, except markdown table blocks
  * (| col | col | + |---|---| header) which become clean styled HTML
  * tables. Cell text is rendered as-is (React text nodes, no HTML parsing).
  */
 function PassageText({ text }: { text: string }) {
-  const lines = stripMarkdownBold(text).split("\n");
+  const lines = stripPassageHeader(stripMarkdownBold(text)).split("\n");
   const blocks: ReactNode[] = [];
   let textLines: string[] = [];
 
@@ -53,7 +108,7 @@ function PassageText({ text }: { text: string }) {
     if (joined.trim()) {
       blocks.push(
         <p key={`text-${blocks.length}`} className="whitespace-pre-wrap wrap-break-word">
-          {joined}
+          {renderInline(joined)}
         </p>
       );
     }
@@ -63,6 +118,65 @@ function PassageText({ text }: { text: string }) {
   for (let i = 0; i < lines.length; i++) {
     const line = lines[i];
     const nextLine = lines[i + 1] ?? "";
+
+    const headingMatch = /^(#{1,6})\s+(.*)$/.exec(line.trim());
+    if (headingMatch) {
+      flushText();
+      const level = headingMatch[1].length;
+      const HeadingTag = level <= 2 ? "h4" : "h5";
+      blocks.push(
+        <HeadingTag
+          key={`heading-${blocks.length}`}
+          className={
+            level <= 2
+              ? "font-heading text-[15px] font-semibold text-foreground"
+              : "font-heading text-sm font-semibold text-foreground"
+          }
+        >
+          {renderInline(headingMatch[2])}
+        </HeadingTag>
+      );
+      continue;
+    }
+
+    const bulletMatch = /^\s*[-*•]\s+(.*)$/.exec(line);
+    const orderedMatch = /^\s*\d+[.)]\s+(.*)$/.exec(line);
+    if (bulletMatch || orderedMatch) {
+      flushText();
+      const items: string[] = [];
+      while (i < lines.length) {
+        const itemMatch = bulletMatch
+          ? /^\s*[-*•]\s+(.*)$/.exec(lines[i])
+          : /^\s*\d+[.)]\s+(.*)$/.exec(lines[i]);
+        if (!itemMatch) break;
+        items.push(itemMatch[1]);
+        i++;
+      }
+      i--;
+
+      blocks.push(
+        bulletMatch ? (
+          <ul
+            key={`list-${blocks.length}`}
+            className="list-disc space-y-1 pl-5 marker:text-primary/70"
+          >
+            {items.map((item, itemIndex) => (
+              <li key={itemIndex}>{renderInline(item)}</li>
+            ))}
+          </ul>
+        ) : (
+          <ol
+            key={`list-${blocks.length}`}
+            className="list-decimal space-y-1 pl-5 marker:text-primary/70"
+          >
+            {items.map((item, itemIndex) => (
+              <li key={itemIndex}>{renderInline(item)}</li>
+            ))}
+          </ol>
+        )
+      );
+      continue;
+    }
 
     if (line.trim().startsWith("|") && i + 1 < lines.length && isTableSeparatorRow(nextLine)) {
       flushText();
@@ -77,15 +191,19 @@ function PassageText({ text }: { text: string }) {
 
       blocks.push(
         <div key={`table-${blocks.length}`} className="overflow-x-auto rounded-md border">
-          <table className="w-full border-collapse text-[13px] leading-relaxed">
+          <table className="w-full min-w-[560px] border-collapse text-[13px] leading-relaxed">
             <thead>
               <tr className="bg-muted/60">
                 {header.map((cell, cellIndex) => (
                   <th
                     key={cellIndex}
-                    className="border px-2 py-1.5 text-left align-top font-semibold whitespace-nowrap"
+                    className={
+                      isNumericCell(cell)
+                        ? "border px-2.5 py-1.5 text-right align-top font-semibold whitespace-nowrap tabular-nums"
+                        : "border px-2.5 py-1.5 text-left align-top font-semibold"
+                    }
                   >
-                    {cell}
+                    {renderInline(cell)}
                   </th>
                 ))}
               </tr>
@@ -94,8 +212,15 @@ function PassageText({ text }: { text: string }) {
               {rows.map((row, rowIndex) => (
                 <tr key={rowIndex} className={rowIndex % 2 === 1 ? "bg-muted/30" : undefined}>
                   {row.map((cell, cellIndex) => (
-                    <td key={cellIndex} className="border px-2 py-1.5 align-top wrap-break-word">
-                      {cell}
+                    <td
+                      key={cellIndex}
+                      className={
+                        isNumericCell(cell)
+                          ? "border px-2.5 py-1.5 align-top text-right whitespace-nowrap tabular-nums"
+                          : "border px-2.5 py-1.5 align-top wrap-break-word"
+                      }
+                    >
+                      {renderInline(cell)}
                     </td>
                   ))}
                 </tr>
@@ -149,7 +274,7 @@ export function SourceDrawer({
           initial={reduceMotion ? { opacity: 0 } : { x: 48, opacity: 0 }}
           animate={{ x: 0, opacity: 1 }}
           exit={reduceMotion ? { opacity: 0 } : { x: 48, opacity: 0 }}
-          transition={{ type: "spring", damping: 28, stiffness: 320 }}
+          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
           style={{ width: widthPx }}
           className="fixed top-0 bottom-24 right-0 z-40 flex min-h-0 max-w-full shrink-0 flex-col overflow-hidden border-l bg-muted/20 shadow-xl lg:static lg:h-full lg:bottom-auto lg:top-auto lg:z-auto lg:shadow-none"
         >
@@ -212,7 +337,7 @@ export function SourceDrawer({
                       )}
                     </button>
                     {showPassage && (
-                      <div className="space-y-3 overflow-x-auto rounded-lg border border-primary/30 bg-card p-4 text-sm leading-[1.7] shadow-2xs">
+                      <div className="space-y-3 overflow-x-auto rounded-lg border border-primary/30 bg-gradient-to-b from-card to-primary/[0.02] p-4 text-sm leading-[1.7] shadow-2xs">
                         <PassageText text={citation.content} />
                       </div>
                     )}

@@ -17,31 +17,34 @@ import {
 
 /**
  * All figures on this page are measured from the live system:
- * - Benchmark: scripts/eval.ts harness (25 questions, vector_only vs hybrid).
+ * - Benchmark: scripts/eval.ts harness (41 questions, vector_only vs hybrid),
+ *   declared ticker/FY filter scope.
  * - Latency: hybrid-mode means of RetrievalTraceSnapshot.latencyMs stages.
  * - Corpus: Neon Postgres `documents` / `chunks` tables (COUNT grouped by
  *   ticker · fiscal_year).
  */
 
 /**
- * Per-category Recall@5, vector-only vs hybrid (answerable categories).
- * Both modes measure 1.0 across every category on the current corpus.
+ * Per-category Recall@5, vector-only vs hybrid (answerable categories,
+ * declared-filter scope). Identical in both modes: factual 10/11, table
+ * 11/11, cross-section 9/9 — every hit ranks #1.
  */
 const BENCHMARK_DATA = [
-  { category: "Factual\nn = 7", vectorRecall: 1, hybridRecall: 1, vectorMrr: 1, hybridMrr: 1 },
-  { category: "Table lookup\nn = 7", vectorRecall: 1, hybridRecall: 1, vectorMrr: 1, hybridMrr: 1 },
-  { category: "Cross-section\nn = 6", vectorRecall: 1, hybridRecall: 1, vectorMrr: 1, hybridMrr: 1 },
+  { category: "Factual\nn = 11", vectorRecall: 0.9091, hybridRecall: 0.9091, vectorMrr: 0.9091, hybridMrr: 0.9091 },
+  { category: "Table lookup\nn = 11", vectorRecall: 1, hybridRecall: 1, vectorMrr: 1, hybridMrr: 1 },
+  { category: "Cross-section\nn = 9", vectorRecall: 1, hybridRecall: 1, vectorMrr: 1, hybridMrr: 1 },
 ];
 
 /**
- * Instrumented latency stages (hybrid means across the 25 harness queries).
- * `totalRetrieval` = embedding + hybridSearch by construction (retrieval.ts);
- * prev/next neighbor fetch runs after the fused query and is excluded.
+ * Instrumented latency stages (hybrid filtered-scope means across the 41
+ * harness queries). `totalRetrieval` = embedding + hybridSearch by
+ * construction (retrieval.ts); prev/next neighbor fetch runs after the
+ * fused query and is excluded.
  */
 const LATENCY_DATA = [
-  { stage: "Query embedding", detail: "gemini-embedding-001", ms: 753 },
-  { stage: "Fused SQL lookup", detail: "HNSW + GIN + RRF", ms: 535 },
-  { stage: "Total retrieval", detail: "embedding + search", ms: 1288 },
+  { stage: "Query embedding", detail: "gemini-embedding-001", ms: 502 },
+  { stage: "Fused SQL lookup", detail: "HNSW + GIN + RRF", ms: 512 },
+  { stage: "Total retrieval", detail: "embedding + search", ms: 1015 },
 ];
 
 /**
@@ -295,7 +298,7 @@ export function RetrievalComparisonChart() {
         title="Recall@5 by query category"
         note="vector-only vs hybrid · scripts/eval.ts"
       />
-      <div className="px-3 pt-4" role="img" aria-label="Grouped bar chart of Recall at 5 by query category (factual, table lookup, cross-section) comparing vector-only and hybrid RRF retrieval. Both modes score 100 percent Recall at 5 and 1.0000 MRR in every category on the current 131-chunk corpus.">
+      <div className="px-3 pt-4" role="img" aria-label="Grouped bar chart of Recall at 5 by query category (factual, table lookup, cross-section) comparing vector-only and hybrid RRF retrieval. Both modes score 90.9 percent on factual and 100 percent on table lookup and cross-section, with overall MRR 0.9677 on the current 131-chunk corpus under declared ticker and fiscal-year filters.">
         <ResponsiveContainer width="100%" height={250}>
           <BarChart data={BENCHMARK_DATA} margin={{ top: 24, right: 16, bottom: 4, left: -8 }} barCategoryGap="28%">
             <ChartGradients palette={palette} idPrefix="recall" />
@@ -349,17 +352,25 @@ export function RetrievalComparisonChart() {
             Hybrid RRF (<span className="font-mono">k = 60</span>)
           </span>
           <span className="ml-auto">
-            Overall (20 answerable): both modes{" "}
-            <span className="font-mono tabular-nums">100%</span> · MRR{" "}
-            <span className="font-mono tabular-nums">1.0000</span>
+            Overall (31 answerable): both modes{" "}
+            <span className="font-mono tabular-nums">96.8%</span> · MRR{" "}
+            <span className="font-mono tabular-nums">0.9677</span>
           </span>
         </div>
         <p>
-          Measured on the current 131-chunk corpus: FY2025 filings hold 4 chunks each, so
-          ticker + FY filters scope retrieval to ≤ 4 candidates and both modes saturate
-          Recall@5. Retrieval-level refusal accuracy <span className="font-mono tabular-nums">0%</span> (top-1 RRF{" "}
-          <span className="font-mono tabular-nums">0.0164</span> exceeds the{" "}
-          <span className="font-mono tabular-nums">0.014</span> harness proxy threshold);
+          Measured on the current 131-chunk corpus with declared ticker + FY filters (the
+          production path): 30 of 31 answerable queries hit in top-5 in both modes — every hit
+          ranks #1. The one miss (Q33) expects a phrase absent from the indexed MSFT FY2025
+          chunks. Unfiltered cross-corpus (no ticker/FY scope): both modes also{" "}
+          <span className="font-mono tabular-nums">96.8%</span> Recall@5, MRR{" "}
+          <span className="font-mono tabular-nums">0.9516</span>. Fusion is weighted RRF (vector{" "}
+          <span className="font-mono tabular-nums">1.0×</span>, FTS{" "}
+          <span className="font-mono tabular-nums">0.05×</span>) — full-weight FTS degraded
+          unfiltered MRR to <span className="font-mono tabular-nums">0.4866</span> as
+          near-duplicate FY2026 chunks outranked correct FY2025 chunks on keyword density.
+          Retrieval-level refusal accuracy <span className="font-mono tabular-nums">0%</span>:
+          top-1 RRF on out-of-scope queries exceeds the{" "}
+          <span className="font-mono tabular-nums">0.014</span> harness proxy threshold;
           production refusal is generation-grounded fail-closed.
         </p>
       </figcaption>
@@ -377,7 +388,7 @@ export function LatencyBreakdownChart() {
         title="Retrieval latency breakdown"
         note="hybrid means · ms per query"
       />
-      <div className="px-3 pt-4" role="img" aria-label="Horizontal bar chart of measured retrieval stage latency: query embedding 753 milliseconds, fused SQL lookup (HNSW plus GIN plus RRF) 535 milliseconds, total retrieval 1,288 milliseconds.">
+      <div className="px-3 pt-4" role="img" aria-label="Horizontal bar chart of measured retrieval stage latency: query embedding 502 milliseconds, fused SQL lookup (HNSW plus GIN plus RRF) 512 milliseconds, total retrieval 1,015 milliseconds.">
         <ResponsiveContainer width="100%" height={168}>
           <BarChart data={LATENCY_DATA} layout="vertical" margin={{ top: 0, right: 72, bottom: 0, left: 8 }} barCategoryGap="26%">
             <ChartGradients palette={palette} idPrefix="latency" />

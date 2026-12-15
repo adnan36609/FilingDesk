@@ -27,6 +27,20 @@ describe("classifyConversational", () => {
         }
     );
 
+    it.each(["sounds good", "Sounds great!", "ok", "got it", "perfect", "👋 hello"])(
+        "classifies %j as ack/greeting small talk",
+        (input) => {
+            expect(classifyConversational(input)).not.toBeNull();
+        }
+    );
+
+    it.each(["sounds good", "ok", "got it"])(
+        "classifies %j as ack",
+        (input) => {
+            expect(classifyConversational(input)).toBe("ack");
+        }
+    );
+
     it.each([
         "What is Apple's revenue?",
         "hello, what is Apple's Q4 revenue?",
@@ -42,5 +56,6 @@ describe("buildConversationalResponse", () => {
     it("explains how to query the indexed 10-K filings for both kinds", () => {
         expect(buildConversationalResponse("greeting")).toContain("Form 10-K");
         expect(buildConversationalResponse("thanks")).toContain("Form 10-K");
+        expect(buildConversationalResponse("ack")).toContain("Form 10-K");
     });
 });

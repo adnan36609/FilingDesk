@@ -14,6 +14,7 @@ import {
   Workflow,
   type LucideIcon,
 } from "lucide-react";
+import { Signature } from "@/components/signature";
 import { LandingPreview } from "@/components/landing-preview";
 import {
   CorpusStats,
@@ -26,11 +27,11 @@ import { ScrollReveal } from "@/components/scroll-reveal";
 
 const GITHUB_URL = "https://github.com/adnan36609/FilingDesk";
 
-/** Measured via scripts/eval.ts (hybrid mode) over the live 131-chunk corpus. */
+/** Measured via scripts/eval.ts (hybrid mode, declared ticker/FY filters) over the live 131-chunk corpus. */
 const KPI_STRIP = [
-  { label: "Recall@5", value: "100%" },
-  { label: "MRR", value: "1.0000" },
-  { label: "Mean retrieval", value: "1,288 ms" },
+  { label: "Recall@5", value: "96.8%" },
+  { label: "MRR", value: "0.9677" },
+  { label: "Mean retrieval", value: "1,015 ms" },
   { label: "Indexed chunks", value: "131" },
 ];
 
@@ -43,9 +44,9 @@ const PIPELINE_STAGES = [
   },
   {
     index: "02",
-    title: "Hybrid pgvector + FTS with RRF (k = 60)",
-    body: "Queries embed to 768-d vectors (gemini-embedding-001) matched against pgvector HNSW cosine similarity, fused in one SQL query with PostgreSQL tsvector/GIN full-text via Reciprocal Rank Fusion. Previous/next neighbor chunks are appended for context.",
-    spec: "pgvector HNSW cosine · tsvector GIN · RRF k = 60",
+    title: "Hybrid pgvector + FTS with Weighted RRF (k = 60)",
+    body: "Queries embed to 768-d vectors (gemini-embedding-001) matched against pgvector HNSW cosine similarity, fused in one SQL query with PostgreSQL tsvector/GIN full-text via weighted Reciprocal Rank Fusion. Previous/next neighbor chunks are appended for context.",
+    spec: "pgvector HNSW cosine · tsvector GIN · weighted RRF k = 60",
   },
   {
     index: "03",
@@ -61,8 +62,8 @@ const PROVENANCE_ROWS: { label: string; value: string; href?: string; icon: Luci
   { label: "Data layer", value: "Neon Postgres · pgvector HNSW (768-d) · tsvector GIN", icon: Database },
   { label: "AI", value: "Gemini API — embedding + generation", icon: BrainCircuit },
   { label: "ORM", value: "Drizzle ORM · custom vector / tsvector types", icon: Layers },
-  { label: "Evaluation", value: "25-question harness · Recall@5 · MRR · refusal accuracy", icon: Gauge },
-  { label: "CI", value: "GitHub Actions — typecheck · lint · test (29) · build", icon: Workflow },
+  { label: "Evaluation", value: "41-question harness · Recall@5 · MRR · refusal accuracy", icon: Gauge },
+  { label: "CI", value: "GitHub Actions — typecheck · lint · test (112) · build", icon: Workflow },
 ];
 
 export default function LandingPage() {
@@ -123,7 +124,7 @@ export default function LandingPage() {
             <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
               FilingDesk embeds filings as 768-d <span className="font-mono text-[0.92em] text-foreground">pgvector</span> HNSW
               vectors and PostgreSQL <span className="font-mono text-[0.92em] text-foreground">tsvector</span>/GIN full-text,
-              fuses both rankings with Reciprocal Rank Fusion (<span className="font-mono text-[0.92em] text-foreground">k = 60</span>),
+              fuses both rankings with weighted Reciprocal Rank Fusion (<span className="font-mono text-[0.92em] text-foreground">k = 60</span>),
               and answers with inline source citations — refusing fail-closed when evidence is
               insufficient.
             </p>
@@ -152,8 +153,8 @@ export default function LandingPage() {
               ))}
             </dl>
             <p className="mt-3 font-sans text-xs leading-relaxed text-muted-foreground">
-              25-question harness (scripts/eval.ts) · 20 answerable + 5 unanswerable ·
-              hybrid-mode means over the 131-chunk corpus
+              41-question harness (scripts/eval.ts) · 31 answerable + 10 unanswerable ·
+              hybrid-mode means, declared ticker/FY filters over the 131-chunk corpus
             </p>
           </div>
 
@@ -174,7 +175,7 @@ export default function LandingPage() {
               </h2>
             </div>
             <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1.5 font-sans text-xs font-medium whitespace-nowrap text-muted-foreground">
-              25-query eval · <span className="font-mono tabular-nums">131</span> chunks (AAPL, MSFT, NVDA)
+              41-query eval · <span className="font-mono tabular-nums">131</span> chunks (AAPL, MSFT, NVDA)
             </span>
           </div>
           </ScrollReveal>
@@ -265,9 +266,13 @@ export default function LandingPage() {
                 TypeScript strict · Drizzle ORM · chunker, retrieval, and citation tests
               </p>
 
-              <p className="builder-signature mt-4 block text-right font-heading text-lg font-semibold italic text-foreground">
-                — Engineered by Adnan.
+              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+                TypeScript strict · Drizzle ORM · chunker, retrieval, and citation tests
               </p>
+
+              <div className="mt-8 pb-10">
+                <Signature />
+              </div>
             </ScrollReveal>
           </div>
         </section>

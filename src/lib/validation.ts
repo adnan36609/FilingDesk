@@ -50,6 +50,15 @@ export const ChatsRequestSchema = z.object({
   filterFiscalYear: fiscalYearFilter,
 });
 
+export const ChatTitleUpdateSchema = z.object({
+  chatId: uuid,
+  title: z
+    .string()
+    .trim()
+    .min(1, { message: "Title must be non-empty" })
+    .max(200, { message: "Title must be at most 200 characters" }),
+});
+
 export const SessionRequestSchema = z
   .object({
     mode: z.enum(["demo", "analyst"]).default("demo"),
@@ -101,4 +110,5 @@ export function formatValidationError(
 
 export type ChatRequestBody = z.infer<typeof ChatRequestSchema>;
 export type ChatsRequestBody = z.infer<typeof ChatsRequestSchema>;
+export type ChatTitleUpdateBody = z.infer<typeof ChatTitleUpdateSchema>;
 export type SessionRequestBody = z.infer<typeof SessionRequestSchema>;

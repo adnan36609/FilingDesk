@@ -457,6 +457,7 @@ interface CategoryResult {
 
 interface ModeSummary {
   mode: "vector_only" | "hybrid";
+  scope: "filtered" | "unfiltered";
   totalN: number;
   answerableCount: number;
   recallAt5: number;
@@ -568,7 +569,8 @@ async function runMode(
         totalRetrieval: number;
       };
     };
-  }>
+  }>,
+  scope: "filtered" | "unfiltered" = "filtered"
 ): Promise<ModeSummary> {
   const answerableCases = EVAL_QUESTIONS.filter((q) => !q.shouldRefuse);
   const unanswerableCases = EVAL_QUESTIONS.filter((q) => q.shouldRefuse);
@@ -593,8 +595,10 @@ async function runMode(
 
     const res = await retrieveHybridChunks({
       query: item.query,
-      ticker: item.ticker,
-      fiscalYear: item.fiscalYear,
+      // Unfiltered scope drops the declared ticker/fiscal-year filters so
+      // retrieval must discriminate across the whole 131-chunk corpus.
+      ticker: scope === "unfiltered" ? null : item.ticker,
+      fiscalYear: scope === "unfiltered" ? null : item.fiscalYear,
       topK: 5,
       mode,
     });
@@ -646,6 +650,7 @@ async function runMode(
 
   return {
     mode,
+    scope,
     totalN: totalQueries,
     answerableCount: answerableCases.length,
     recallAt5: Number((hits / answerableCases.length).toFixed(4)),
@@ -663,8 +668,21 @@ async function runMode(
 async function main() {
   const { retrieveHybridChunks } = await import("../src/lib/retrieval");
 
-  const vectorSummary = await runMode("vector_only", retrieveHybridChunks);
-  const hybridSummary = await runMode("hybrid", retrieveHybridChunks);
+  if (process.argv.includes("--hybrid-unfiltered-only")) {
+    const only = await runMode("hybrid", retrieveHybridChunks, "unfiltered");
+    console.log(
+      `Hybrid unfiltered: Recall@5=${(only.recallAt5 * 100).toFixed(1)}% MRR=${only.mrr.toFixed(4)} avgTotalMs=${only.avgTotalMs}`
+    );
+    for (const m of only.misses) {
+      console.log(`  [${m.id}] ${m.query} -> ${m.reason}`);
+    }
+    process.exit(0);
+  }
+
+  const vectorSummary = await runMode("vector_only", retrieveHybridChunks, "filtered");
+  const hybridSummary = await runMode("hybrid", retrieveHybridChunks, "filtered");
+  const vectorUnfiltered = await runMode("vector_only", retrieveHybridChunks, "unfiltered");
+  const hybridUnfiltered = await runMode("hybrid", retrieveHybridChunks, "unfiltered");
 
   console.log(
     `Running FilingDesk ${vectorSummary.totalN}-Question Evaluation Harness...\n`
@@ -674,6 +692,7 @@ async function main() {
   console.table([
     {
       Mode: "Vector-Only",
+      Scope: "Filtered (declared)",
       "Total N": vectorSummary.totalN,
       "Recall@5": `${(vectorSummary.recallAt5 * 100).toFixed(1)}%`,
       MRR: vectorSummary.mrr.toFixed(4),
@@ -684,6 +703,7 @@ async function main() {
     },
     {
       Mode: "Hybrid (RRF)",
+      Scope: "Filtered (declared)",
       "Total N": hybridSummary.totalN,
       "Recall@5": `${(hybridSummary.recallAt5 * 100).toFixed(1)}%`,
       MRR: hybridSummary.mrr.toFixed(4),
@@ -691,6 +711,28 @@ async function main() {
       "Avg Embed (ms)": hybridSummary.avgEmbeddingMs,
       "Avg Search (ms)": hybridSummary.avgSearchMs,
       "Avg Total (ms)": hybridSummary.avgTotalMs,
+    },
+    {
+      Mode: "Vector-Only",
+      Scope: "Unfiltered (cross-corpus)",
+      "Total N": vectorUnfiltered.totalN,
+      "Recall@5": `${(vectorUnfiltered.recallAt5 * 100).toFixed(1)}%`,
+      MRR: vectorUnfiltered.mrr.toFixed(4),
+      "Refusal Accuracy": `${(vectorUnfiltered.refusalAccuracy * 100).toFixed(1)}%`,
+      "Avg Embed (ms)": vectorUnfiltered.avgEmbeddingMs,
+      "Avg Search (ms)": vectorUnfiltered.avgSearchMs,
+      "Avg Total (ms)": vectorUnfiltered.avgTotalMs,
+    },
+    {
+      Mode: "Hybrid (RRF)",
+      Scope: "Unfiltered (cross-corpus)",
+      "Total N": hybridUnfiltered.totalN,
+      "Recall@5": `${(hybridUnfiltered.recallAt5 * 100).toFixed(1)}%`,
+      MRR: hybridUnfiltered.mrr.toFixed(4),
+      "Refusal Accuracy": `${(hybridUnfiltered.refusalAccuracy * 100).toFixed(1)}%`,
+      "Avg Embed (ms)": hybridUnfiltered.avgEmbeddingMs,
+      "Avg Search (ms)": hybridUnfiltered.avgSearchMs,
+      "Avg Total (ms)": hybridUnfiltered.avgTotalMs,
     },
   ]);
 
@@ -724,8 +766,22 @@ async function main() {
   }
 
   if (hybridSummary.misses.length > 0) {
-    console.log("\n--- Hybrid (RRF) Misses / Notes ---");
+    console.log("\n--- Hybrid (RRF) Filtered Misses / Notes ---");
     for (const m of hybridSummary.misses) {
+      console.log(`  [${m.id}] ${m.query} -> ${m.reason}`);
+    }
+  }
+
+  if (vectorUnfiltered.misses.length > 0) {
+    console.log("\n--- Vector-Only Unfiltered Misses / Notes ---");
+    for (const m of vectorUnfiltered.misses) {
+      console.log(`  [${m.id}] ${m.query} -> ${m.reason}`);
+    }
+  }
+
+  if (hybridUnfiltered.misses.length > 0) {
+    console.log("\n--- Hybrid (RRF) Unfiltered Misses / Notes ---");
+    for (const m of hybridUnfiltered.misses) {
       console.log(`  [${m.id}] ${m.query} -> ${m.reason}`);
     }
   }

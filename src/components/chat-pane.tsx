@@ -7,7 +7,9 @@ import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowUp,
+  ArrowUpRight,
   Command as CommandIcon,
+  Download,
   Loader2,
   Moon,
   Sun,
@@ -44,6 +46,8 @@ interface ChatPaneProps {
   activeCitation: CitationSnapshot | null;
   onSelectCitation: (citation: CitationSnapshot) => void;
   onOpenCommandPalette?: () => void;
+  onExportChat?: () => void;
+  canExport?: boolean;
   isDark?: boolean;
   onToggleTheme?: () => void;
 }
@@ -209,10 +213,13 @@ export function ChatPane({
   activeCitation,
   onSelectCitation,
   onOpenCommandPalette,
+  onExportChat,
+  canExport,
   isDark = false,
   onToggleTheme,
 }: ChatPaneProps) {
   const reduceMotion = useReducedMotion();
+  const canExportThread = canExport ?? messages.length > 0;
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -232,8 +239,8 @@ export function ChatPane({
   };
 
   return (
-    <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-background px-5 py-3 shadow-2xs">
+    <section className="workspace-canvas flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/70 bg-transparent px-5 py-3 shadow-2xs">
         <div className="flex flex-wrap items-center gap-1.5">
           <span className="mr-1 font-sans text-xs font-medium text-muted-foreground">
             Ticker
@@ -242,10 +249,10 @@ export function ChatPane({
             type="button"
             onClick={() => onChangeTicker(null)}
             className={cn(
-              "cursor-pointer rounded-full border px-2.5 py-1 font-sans text-xs font-medium shadow-2xs transition-colors",
+              "cursor-pointer rounded-full border px-2.5 py-1 font-sans text-xs font-medium shadow-2xs transition-all duration-200",
               selectedTicker === null
                 ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
-                : "border-border/80 bg-muted/40 text-muted-foreground hover:border-primary/35 hover:text-foreground"
+                : "border-border/80 bg-muted/40 text-muted-foreground transition-all duration-200 hover:border-primary/35 hover:text-foreground hover:shadow-sm motion-safe:hover:-translate-y-px"
             )}
           >
             All
@@ -256,10 +263,10 @@ export function ChatPane({
               type="button"
               onClick={() => onChangeTicker(selectedTicker === t ? null : t)}
               className={cn(
-                "cursor-pointer rounded-full border px-2.5 py-1 font-mono text-xs font-medium tabular-nums shadow-2xs transition-colors",
+                "cursor-pointer rounded-full border px-2.5 py-1 font-mono text-xs font-medium tabular-nums shadow-2xs transition-all duration-200",
                 selectedTicker === t
                   ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
-                  : "border-border/80 bg-muted/40 text-muted-foreground hover:border-primary/35 hover:text-foreground"
+                  : "border-border/80 bg-muted/40 text-muted-foreground transition-all duration-200 hover:border-primary/35 hover:text-foreground hover:shadow-sm motion-safe:hover:-translate-y-px"
               )}
             >
               {t}
@@ -275,10 +282,10 @@ export function ChatPane({
             type="button"
             onClick={() => onChangeYear(null)}
             className={cn(
-              "cursor-pointer rounded-full border px-2.5 py-1 font-sans text-xs font-medium shadow-2xs transition-colors",
+              "cursor-pointer rounded-full border px-2.5 py-1 font-sans text-xs font-medium shadow-2xs transition-all duration-200",
               selectedYear === null
                 ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
-                : "border-border/80 bg-muted/40 text-muted-foreground hover:border-primary/35 hover:text-foreground"
+                : "border-border/80 bg-muted/40 text-muted-foreground transition-all duration-200 hover:border-primary/35 hover:text-foreground hover:shadow-sm motion-safe:hover:-translate-y-px"
             )}
           >
             All Years
@@ -289,10 +296,10 @@ export function ChatPane({
               type="button"
               onClick={() => onChangeYear(selectedYear === yr ? null : yr)}
               className={cn(
-                "cursor-pointer rounded-full border px-2.5 py-1 font-mono text-xs font-medium tabular-nums shadow-2xs transition-colors",
+                "cursor-pointer rounded-full border px-2.5 py-1 font-mono text-xs font-medium tabular-nums shadow-2xs transition-all duration-200",
                 selectedYear === yr
                   ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
-                  : "border-border/80 bg-muted/40 text-muted-foreground hover:border-primary/35 hover:text-foreground"
+                  : "border-border/80 bg-muted/40 text-muted-foreground transition-all duration-200 hover:border-primary/35 hover:text-foreground hover:shadow-sm motion-safe:hover:-translate-y-px"
               )}
             >
               FY{yr}
@@ -354,23 +361,15 @@ export function ChatPane({
               className="mx-auto flex min-h-[calc(100dvh-13rem)] w-full max-w-4xl flex-col justify-center py-6"
             >
               <div className="w-full space-y-6">
-                <div className="relative space-y-2 overflow-hidden border-b border-border/80 bg-gradient-to-b from-primary/[0.04] to-transparent pb-5">
-                  <div
-                    aria-hidden="true"
-                    className="pointer-events-none absolute -top-28 -right-16 h-72 w-72 rounded-full"
-                    style={{
-                      background:
-                        "radial-gradient(circle, var(--aura-color), transparent 65%)",
-                    }}
-                  />
-                  <p className="relative font-sans text-xs font-semibold text-primary">
+                <div className="relative space-y-2.5 border-b border-border/60 pb-6">
+                  <p className="relative inline-flex items-center gap-1.5 rounded-full border border-primary/25 bg-primary/[0.06] px-2.5 py-1 font-sans text-[11px] font-semibold text-primary">
                     SEC Form 10-K · Hybrid pgvector + FTS (RRF)
                   </p>
-                  <h2 className="relative font-heading text-[28px] font-extrabold tracking-[-0.03em] text-foreground sm:text-[34px] sm:leading-[1.12]">
+                  <h2 className="relative font-heading text-[32px] font-extrabold tracking-[-0.03em] text-foreground sm:text-[42px] sm:leading-[1.05]">
                     10-K Filing Research &amp;{" "}
                     <span className="text-gradient-accent">Citation Workbench</span>
                   </h2>
-                  <p className="relative max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground">
+                  <p className="relative max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
                     Answers are grounded in indexed filing passages with inline
                     citations and fail-closed refusal when source evidence is
                     insufficient.
@@ -383,15 +382,21 @@ export function ChatPane({
                       key={item.section}
                       type="button"
                       onClick={() => onSendPrompt(item.prompt)}
-                      className="group flex cursor-pointer flex-col justify-between gap-1.5 rounded-xl border border-border bg-gradient-to-b from-card to-primary/[0.03] p-4 text-left shadow-2xs transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/[0.03] hover:shadow-md"
+                      className="group relative flex cursor-pointer flex-col justify-between gap-2 overflow-hidden rounded-lg border border-border bg-gradient-to-b from-card via-card to-primary/[0.05] p-5 text-left shadow-sm transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:border-primary/45 hover:shadow-lg"
                     >
-                      <span className="font-sans text-xs font-semibold text-primary">
-                        {item.section}
+                      <span className="flex w-full items-center justify-between gap-2">
+                        <span className="inline-flex items-center rounded-full border border-primary/25 bg-primary/10 px-2 py-0.5 font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
+                          {item.section}
+                        </span>
+                        <ArrowUpRight
+                          className="h-4 w-4 shrink-0 text-primary opacity-0 transition-all duration-200 group-hover:opacity-100 motion-safe:group-hover:-translate-y-0.5 motion-safe:group-hover:translate-x-0.5"
+                          aria-hidden="true"
+                        />
                       </span>
-                      <span className="font-sans text-[15px] font-bold tracking-[-0.015em] text-foreground group-hover:text-primary">
+                      <span className="font-sans text-base font-bold leading-snug tracking-tight text-foreground transition-colors group-hover:text-primary">
                         {item.title}
                       </span>
-                      <span className="line-clamp-1 text-xs text-muted-foreground">
+                      <span className="line-clamp-2 text-[13px] leading-relaxed text-muted-foreground">
                         {item.prompt}
                       </span>
                     </button>
@@ -425,7 +430,7 @@ export function ChatPane({
                         {msg.content}
                       </div>
                     ) : (
-                      <div className="w-full space-y-3 rounded-xl border bg-gradient-to-b from-card to-primary/[0.02] p-4 shadow-2xs sm:p-5">
+                      <div className="w-full space-y-3 rounded-xl border bg-gradient-to-b from-card to-primary/[0.02] p-4 shadow-2xs transition-colors duration-200 hover:border-primary/25 sm:p-5">
                         {msg.insufficientEvidence && (
                           <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">
                             <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -495,10 +500,10 @@ export function ChatPane({
         </div>
       </div>
 
-      <div className="shrink-0 border-t bg-gradient-to-b from-background to-muted/20 p-4 shadow-2xs">
+      <div className="shrink-0 border-t border-border/70 bg-transparent p-4 shadow-2xs">
         <form
           onSubmit={handleSubmit}
-          className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border border-border bg-card p-2 shadow-sm transition-all focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/20"
+          className="group relative mx-auto flex max-w-3xl items-end gap-2 rounded-lg border border-border bg-card p-2 shadow-sm transition-all duration-200 before:absolute before:inset-x-3 before:top-0 before:h-px before:bg-gradient-to-r before:from-transparent before:via-primary/50 before:to-transparent before:opacity-60 before:transition-opacity focus-within:before:opacity-100 focus-within:border-primary/60 focus-within:shadow-[0_0_0_3px_rgba(37,99,235,0.18),0_10px_36px_-16px_rgba(37,99,235,0.45)] focus-within:ring-2 focus-within:ring-primary/20"
         >
           <textarea
             ref={textareaRef}
@@ -514,14 +519,28 @@ export function ChatPane({
             placeholder="Ask about revenue, margins, risk factors, or balance sheet tables..."
             className="max-h-36 min-h-9 flex-1 resize-none bg-transparent px-2.5 py-1.5 text-sm outline-none placeholder:text-muted-foreground"
           />
+          {onExportChat && (
+            <Button
+              type="button"
+              size="icon"
+              variant="outline"
+              onClick={onExportChat}
+              disabled={!canExportThread || isStreaming}
+              title="Export thread (.md)"
+              aria-label="Export thread (.md)"
+              className="h-8 w-8 shrink-0 cursor-pointer rounded-lg shadow-2xs transition-colors hover:border-primary/40 hover:text-primary"
+            >
+              <Download className="h-4 w-4" aria-hidden="true" />
+            </Button>
+          )}
           <Button
             type="submit"
             size="icon"
             disabled={!input.trim() || isStreaming}
             aria-label="Send prompt"
-            className="h-8 w-8 shrink-0 cursor-pointer rounded-lg shadow-2xs transition-transform motion-safe:hover:scale-105 motion-safe:active:scale-95 disabled:motion-safe:hover:scale-100"
+            className="h-8 w-8 shrink-0 cursor-pointer rounded-lg shadow-sm transition-transform motion-safe:hover:scale-105 motion-safe:active:scale-95 disabled:motion-safe:hover:scale-100"
           >
-            <ArrowUp className="h-4 w-4" />
+            <ArrowUp className="h-4 w-4 transition-transform duration-200 motion-safe:group-hover:-translate-y-0.5" aria-hidden="true" />
           </Button>
         </form>
       </div>

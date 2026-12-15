@@ -74,8 +74,11 @@ function normalizeThreadTitle(rawTitle: string): string {
 
 function formatThreadRowTitle(rawTitle: string): string {
   const normalized = normalizeThreadTitle(rawTitle);
+  if (normalized === "Untitled Analysis") return "New thread";
   if (normalized.length <= 44) return normalized;
-  return `${normalized.slice(0, 41).trimEnd()}…`;
+  const cut = normalized.slice(0, 44);
+  const lastSpace = cut.lastIndexOf(" ");
+  return `${(lastSpace > 0 ? cut.slice(0, lastSpace) : normalized.slice(0, 41).trimEnd())}…`;
 }
 
 function formatRelativeTime(iso: string): string {
@@ -241,7 +244,7 @@ export function SidebarPane({
     <>
       <aside
         style={{ width: widthPx }}
-        className="flex h-full shrink-0 flex-col overflow-hidden border-r bg-sidebar text-sidebar-foreground"
+        className="flex h-full shrink-0 flex-col overflow-hidden border-r border-border/80 bg-sidebar bg-gradient-to-b from-primary/[0.04] to-transparent text-sidebar-foreground shadow-2xs"
       >
         {/* Top Brand + New Thread */}
         <div className="shrink-0 space-y-2.5 p-4">
@@ -330,9 +333,7 @@ export function SidebarPane({
                 <div className="space-y-1">
                   {chats.map((chat) => {
                     const isActive = chat.id === activeChatId;
-                    const fullTitle = normalizeThreadTitle(chat.title);
                     const rowTitle = formatThreadRowTitle(chat.title);
-                    const isUntitled = fullTitle === "Untitled Analysis";
 
                     return (
                       <div
@@ -340,7 +341,7 @@ export function SidebarPane({
                         onMouseEnter={(e) => handleThreadMouseEnter(e, chat)}
                         onMouseLeave={handleThreadMouseLeave}
                         className={cn(
-                          "group flex items-center justify-between gap-1 rounded-md border px-2.5 py-2 text-xs transition-colors",
+                          "group flex items-center justify-between gap-1 rounded-md border px-2.5 py-2 text-xs transition-all duration-200",
                           isActive
                             ? "border-primary/50 bg-primary/[0.08] font-semibold text-foreground shadow-2xs shadow-[inset_2px_0_0_0_var(--primary)]"
                             : "border-transparent text-muted-foreground hover:border-border hover:bg-background/70 hover:text-foreground"
@@ -357,12 +358,7 @@ export function SidebarPane({
                               isActive ? "text-primary" : "opacity-65"
                             )}
                           />
-                          <span
-                            className={cn(
-                              "truncate",
-                              isUntitled && !isActive && "italic opacity-75"
-                            )}
-                          >
+                          <span className="truncate">
                             {rowTitle}
                           </span>
                         </button>
@@ -473,7 +469,7 @@ export function SidebarPane({
             </div>
 
             {filingsExpanded && (
-              <div className="workspace-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-8">
+              <div className="workspace-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-12">
                 {isLoadingWorkspace ? (
                   <SidebarListSkeleton rows={3} />
                 ) : documents.length === 0 ? (
@@ -491,7 +487,7 @@ export function SidebarPane({
                           type="button"
                           onClick={() => onSelectTickerBadge(doc.ticker)}
                           className={cn(
-                            "flex w-full cursor-pointer items-center justify-between rounded-md border px-2.5 py-2 text-left shadow-2xs transition-colors",
+                            "flex w-full cursor-pointer items-center justify-between rounded-md border px-2.5 py-2 text-left shadow-2xs transition-all duration-200",
                             isFiltered
                               ? "border-primary/60 bg-primary/[0.08]"
                               : "border-border/80 bg-background/80 hover:border-primary/35 hover:bg-primary/[0.04]"
@@ -502,7 +498,7 @@ export function SidebarPane({
                               <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
                               <span
                                 className={cn(
-                                  "inline-flex rounded px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ring-1 ring-inset",
+                                  "inline-flex rounded px-1.5 py-0.5 font-mono text-[11px] font-bold whitespace-nowrap tabular-nums ring-1 ring-inset",
                                   isFiltered
                                     ? "bg-primary text-primary-foreground ring-primary"
                                     : "bg-primary/10 text-primary ring-primary/25"
@@ -510,10 +506,10 @@ export function SidebarPane({
                               >
                                 {doc.ticker}
                               </span>
-                              <Badge variant="outline" className="h-4 px-1.5 font-mono text-[10px]">
+                              <Badge variant="outline" className="h-4 shrink-0 px-1.5 font-mono text-[10px] whitespace-nowrap">
                                 FY{doc.fiscalYear}
                               </Badge>
-                              <span className="font-mono text-[10px] text-muted-foreground">
+                              <span className="shrink-0 font-mono text-[10px] whitespace-nowrap text-muted-foreground">
                                 {doc.filingType}
                               </span>
                             </div>
@@ -521,7 +517,7 @@ export function SidebarPane({
                               {doc.companyName}
                             </p>
                           </div>
-                          <span className="shrink-0 font-mono text-[10px] font-medium tabular-nums text-muted-foreground">
+                          <span className="shrink-0 font-mono text-[10px] font-medium whitespace-nowrap tabular-nums text-muted-foreground">
                             {doc.chunkCount} chunks
                           </span>
                         </button>
@@ -553,7 +549,9 @@ export function SidebarPane({
           </div>
 
           <p className="mt-1 text-xs font-semibold leading-snug text-foreground">
-            {normalizeThreadTitle(hoveredChat.chat.title)}
+            {normalizeThreadTitle(hoveredChat.chat.title) === "Untitled Analysis"
+              ? "New thread"
+              : normalizeThreadTitle(hoveredChat.chat.title)}
           </p>
 
           <div className="mt-2.5 space-y-1.5 border-t pt-2 font-sans text-xs text-muted-foreground">

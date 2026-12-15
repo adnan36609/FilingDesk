@@ -43,7 +43,7 @@ const SPECIMEN_QUERIES: SpecimenQuery[] = [
     id: "aapl",
     tab: "AAPL · Revenue",
     question: "What drove Apple's FY2025 revenue growth?",
-    traceLatencyMs: 1921,
+    traceLatencyMs: 952,
     answer: [
       { type: "text", text: "Total net sales reached $416,200 million in FY2025 versus $391,035 million in FY2024, driven by growth in Services and iPhone upgrades " },
       { type: "cite", n: 1 },
@@ -62,8 +62,8 @@ const SPECIMEN_QUERIES: SpecimenQuery[] = [
         passage:
           "Total net sales in fiscal 2025 reached $416,200 million compared to $391,035 million in fiscal 2024, driven by growth in Services and iPhone upgrades. Services net sales expanded to $109,150 million, supported by higher paid subscriptions and App Store activity. Gross margin improved to 46.8%…",
         vectorRank: 1,
-        ftsRank: null,
-        rrfScore: 0.016393,
+        ftsRank: 1,
+        rrfScore: 0.017213,
       },
       {
         n: 2,
@@ -75,8 +75,8 @@ const SPECIMEN_QUERIES: SpecimenQuery[] = [
         passage:
           "Operating income for fiscal 2025 was $133,050 million, and net income reached $112,010 million. Cash, cash equivalents, and marketable securities totaled $156,960 million as of fiscal year-end.",
         vectorRank: 2,
-        ftsRank: null,
-        rrfScore: 0.016129,
+        ftsRank: 3,
+        rrfScore: 0.016923,
       },
     ],
   },
@@ -84,7 +84,7 @@ const SPECIMEN_QUERIES: SpecimenQuery[] = [
     id: "nvda",
     tab: "NVDA · Risks",
     question: "What are NVIDIA's primary disclosed risk factors?",
-    traceLatencyMs: 1552,
+    traceLatencyMs: 964,
     answer: [
       { type: "text", text: "NVIDIA discloses dependence on cloud-provider capex cycles, export controls on advanced GPUs, and third-party foundry capacity constraints " },
       { type: "cite", n: 1 },
@@ -103,8 +103,8 @@ const SPECIMEN_QUERIES: SpecimenQuery[] = [
         passage:
           "Demand for accelerated computing hardware depends heavily on capital expenditure cycles from cloud service providers and enterprise customers. Export controls and evolving semiconductor regulations could restrict shipments of advanced GPUs to certain regions. Foundry capacity constraints…",
         vectorRank: 1,
-        ftsRank: null,
-        rrfScore: 0.016393,
+        ftsRank: 1,
+        rrfScore: 0.017213,
       },
       {
         n: 2,
@@ -116,8 +116,8 @@ const SPECIMEN_QUERIES: SpecimenQuery[] = [
         passage:
           "NVIDIA Corporation operates as a full-stack computing infrastructure company with data center-scale offerings. Its platforms serve accelerated computing, artificial intelligence workloads, graphics, robotics, and automotive systems across Data Center and Compute & Networking segments.",
         vectorRank: 2,
-        ftsRank: null,
-        rrfScore: 0.016129,
+        ftsRank: 2,
+        rrfScore: 0.016935,
       },
     ],
   },
@@ -125,7 +125,7 @@ const SPECIMEN_QUERIES: SpecimenQuery[] = [
     id: "msft",
     tab: "MSFT · Cloud",
     question: "How did Microsoft's Intelligent Cloud perform in FY2025?",
-    traceLatencyMs: 1423,
+    traceLatencyMs: 945,
     answer: [
       { type: "text", text: "Intelligent Cloud revenue grew to $106,260 million in FY2025, led by Azure and other cloud services, as total revenue rose 15% to $281,724 million " },
       { type: "cite", n: 1 },
@@ -144,8 +144,8 @@ const SPECIMEN_QUERIES: SpecimenQuery[] = [
         passage:
           "Total revenue for fiscal 2025 increased 15% to $281,724 million compared to $245,122 million in fiscal 2024. Intelligent Cloud revenue grew to $106,260 million led by Azure and other cloud services, while Productivity and Business Processes reached $120,810 million…",
         vectorRank: 1,
-        ftsRank: null,
-        rrfScore: 0.016393,
+        ftsRank: 1,
+        rrfScore: 0.017213,
       },
       {
         n: 2,
@@ -157,8 +157,8 @@ const SPECIMEN_QUERIES: SpecimenQuery[] = [
         passage:
           "Net income for fiscal 2025 was $101,832 million, and capital expenditures reached $64,550 million primarily for AI and cloud data center infrastructure.",
         vectorRank: 2,
-        ftsRank: null,
-        rrfScore: 0.016129,
+        ftsRank: 3,
+        rrfScore: 0.016923,
       },
     ],
   },

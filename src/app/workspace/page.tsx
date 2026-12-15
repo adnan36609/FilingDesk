@@ -15,6 +15,7 @@ import type {
   RetrievalTraceSnapshot,
   StreamEvent,
 } from "@/types/rag";
+import { deriveThreadTitle, isDefaultThreadTitle } from "@/lib/thread-title";
 
 function dedupeMessages(items: WorkstationMessage[]): WorkstationMessage[] {
   const seen = new Set<string>();
@@ -62,6 +63,7 @@ function FilingDeskWorkstationPageInner() {
     return window.matchMedia("(prefers-color-scheme: dark)").matches;
   });
   const messageFetchSeqRef = useRef(0);
+  const messagesCacheRef = useRef(new Map<string, WorkstationMessage[]>());
   const activeAbortRef = useRef<AbortController | null>(null);
 
   const router = useRouter();
@@ -143,7 +145,13 @@ function FilingDeskWorkstationPageInner() {
   const loadMessagesForChat = useCallback(
     async (chatId: string, showSkeleton = false) => {
       const seq = ++messageFetchSeqRef.current;
-      if (showSkeleton) setIsLoadingMessages(true);
+      const cached = messagesCacheRef.current.get(chatId);
+      if (cached) {
+        setMessages(cached);
+        syncTraceFromMessages(cached);
+      } else if (showSkeleton) {
+        setIsLoadingMessages(true);
+      }
       try {
         const res = await fetch(
           `/api/chats?chatId=${encodeURIComponent(chatId)}`,
@@ -154,6 +162,7 @@ function FilingDeskWorkstationPageInner() {
         if (seq !== messageFetchSeqRef.current) return;
 
         const nextMessages = dedupeMessages(data.messages ?? []);
+        messagesCacheRef.current.set(chatId, nextMessages);
         setMessages(nextMessages);
         syncTraceFromMessages(nextMessages);
       } catch {
@@ -265,6 +274,7 @@ function FilingDeskWorkstationPageInner() {
           if (cancelled || seq !== messageFetchSeqRef.current) return;
 
           const nextMessages = dedupeMessages(msgData.messages ?? []);
+          messagesCacheRef.current.set(firstId, nextMessages);
           setMessages(nextMessages);
           syncTraceFromMessages(nextMessages);
         } else {
@@ -347,6 +357,7 @@ function FilingDeskWorkstationPageInner() {
     if (!res.ok) return;
 
     const remaining = chats.filter((c) => c.id !== chatId);
+    messagesCacheRef.current.delete(chatId);
     setChats(remaining);
 
     if (activeChatId === chatId) {
@@ -409,6 +420,38 @@ function FilingDeskWorkstationPageInner() {
     async (prompt: string) => {
       const trimmed = prompt.trim();
       if (!trimmed || isStreaming) return;
+
+      // First prompt in a placeholder-titled thread: derive a meaningful
+      // title optimistically and persist it via PATCH /api/chats (awaited,
+      // so the sidebar reflects the server-returned thread immediately).
+      if (activeChatId) {
+        const activeThread = chats.find((c) => c.id === activeChatId);
+        if (activeThread && isDefaultThreadTitle(activeThread.title)) {
+          const title = deriveThreadTitle(trimmed);
+          setChats((prev) =>
+            prev.map((c) => (c.id === activeChatId ? { ...c, title } : c))
+          );
+          try {
+            const patchRes = await fetch("/api/chats", {
+              method: "PATCH",
+              headers: { "Content-Type": "application/json" },
+              body: JSON.stringify({ chatId: activeChatId, title }),
+            });
+            if (patchRes.ok) {
+              const patchData = await patchRes.json();
+              if (patchData.chat) {
+                setChats((prev) =>
+                  prev.map((c) =>
+                    c.id === patchData.chat.id ? patchData.chat : c
+                  )
+                );
+              }
+            }
+          } catch {
+            // Optimistic title stays; /api/chat also derives server-side.
+          }
+        }
+      }
 
     activeAbortRef.current?.abort();
     const controller = new AbortController();
@@ -555,20 +598,30 @@ function FilingDeskWorkstationPageInner() {
       const chatsRes = await fetch("/api/chats", { cache: "no-store" });
       if (chatsRes.ok) {
         const chatData = await chatsRes.json();
-        setChats(chatData.chats ?? []);
+        const fetchedChats: ChatThreadItem[] = chatData.chats ?? [];
+        setChats(
+          fetchedChats.map((c) =>
+            c.id === resolvedChatId && isDefaultThreadTitle(c.title)
+              ? { ...c, title: deriveThreadTitle(trimmed) }
+              : c
+          )
+        );
       }
     } catch (err) {
       if ((err as { name?: string })?.name === "AbortError") {
         return;
       }
-      const errMsg =
-        err instanceof Error ? err.message : "Failed to complete query";
+      // Never render raw internal diagnostics (driver errors, SQL, UUIDs,
+      // provider payloads) — show a clean, user-safe failure message.
+      // Server-side details are logged in the API route.
+      void err;
       setMessages((prev) =>
         prev.map((m) =>
           m.id === tempAssistantId
             ? {
               ...m,
-              content: `Error: ${errMsg}`,
+              content:
+                "Something went wrong while answering. Please try again.",
               insufficientEvidence: true,
               citations: [],
             }
@@ -583,7 +636,7 @@ function FilingDeskWorkstationPageInner() {
       setStatusLabel(null);
     }
     },
-    [activeChatId, userId, selectedTicker, selectedYear, isStreaming, loadMessagesForChat]
+    [activeChatId, userId, selectedTicker, selectedYear, isStreaming, loadMessagesForChat, chats]
   );
 
   // Keep a stable ref to handleSendPrompt so the auto-launch effect below can
@@ -651,6 +704,8 @@ function FilingDeskWorkstationPageInner() {
         isDark={isDark}
         onToggleTheme={handleToggleTheme}
         onOpenCommandPalette={() => setCommandOpen(true)}
+        onExportChat={handleExportChat}
+        canExport={messages.length > 0}
       />
 
       {/* Right Resize Handle (when SourceDrawer is open) */}
