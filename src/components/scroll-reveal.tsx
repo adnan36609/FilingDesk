@@ -11,9 +11,10 @@ interface ScrollRevealProps {
 }
 
 /**
- * Restrained viewport-triggered entrance: 12px rise + opacity fade over
- * 0.45s with a smooth ease-out curve, fired once when 15% is visible.
- * Renders a plain div when the user prefers reduced motion.
+ * Restrained viewport-triggered entrance: 16px rise + opacity fade over
+ * 0.5s with a smooth ease-out curve, fired once when any part is visible
+ * (`amount: "some"`, so tall sections never stay stuck invisible on
+ * shorter viewports). Renders a plain div when reduced motion is active.
  */
 export function ScrollReveal({ children, delay = 0, className }: ScrollRevealProps) {
   const reduceMotion = useReducedMotion();
@@ -25,10 +26,10 @@ export function ScrollReveal({ children, delay = 0, className }: ScrollRevealPro
   return (
     <motion.div
       className={className}
-      initial={{ opacity: 0, y: 12 }}
+      initial={{ opacity: 0, y: 16 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.45, delay, ease: [0.16, 1, 0.3, 1] }}
+      viewport={{ once: true, amount: "some" }}
+      transition={{ duration: 0.5, delay, ease: [0.16, 1, 0.3, 1] }}
     >
       {children}
     </motion.div>
