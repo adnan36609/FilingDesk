@@ -1,6 +1,8 @@
 "use client";
 
-import { useSyncExternalStore } from "react";
+import { useSyncExternalStore, type CSSProperties } from "react";
+import { motion, useReducedMotion } from "framer-motion";
+import { Building2, CalendarDays, FileText, Hash, Landmark, Layers } from "lucide-react";
 import {
   Bar,
   BarChart,
@@ -55,6 +57,9 @@ const CORPUS_ROWS = [
 ];
 
 const TOTAL_CHUNKS = CORPUS_ROWS.reduce((sum, r) => sum + r.chunks, 0);
+
+const SANS_FONT = "Inter, ui-sans-serif, system-ui, sans-serif";
+const MONO_FONT = "JetBrains Mono, monospace";
 
 interface ChartPalette {
   hybrid: string;
@@ -127,15 +132,133 @@ function useIsDark(): boolean {
   );
 }
 
-function tooltipStyleFor(palette: ChartPalette) {
+function tooltipShellStyle(palette: ChartPalette): CSSProperties {
   return {
     backgroundColor: palette.tooltipBg,
     border: `1px solid ${palette.tooltipBorder}`,
-    borderRadius: 8,
-    fontSize: 12,
-    fontFamily: "JetBrains Mono, monospace",
-    boxShadow: "0 8px 24px rgba(15, 23, 42, 0.12)",
-  } as const;
+    borderRadius: 10,
+    padding: "10px 12px",
+    boxShadow: "0 10px 28px rgba(15, 23, 42, 0.16)",
+    fontFamily: SANS_FONT,
+    minWidth: 190,
+  };
+}
+
+interface ChartTooltipEntry {
+  name?: string;
+  value?: number | string;
+  color?: string;
+  payload?: Record<string, unknown>;
+}
+
+function BenchmarkTooltip({
+  active,
+  payload,
+  label,
+  palette,
+}: {
+  active?: boolean;
+  payload?: ChartTooltipEntry[];
+  label?: string;
+  palette: ChartPalette;
+}) {
+  if (!active || !payload?.length) return null;
+  const data = payload[0]?.payload;
+  const title = String(label ?? "").replace("\n", " · ");
+
+  return (
+    <div style={tooltipShellStyle(palette)}>
+      <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: palette.label }}>{title}</p>
+      <div style={{ marginTop: 6, display: "grid", gap: 4 }}>
+        {payload.map((entry) => {
+          const isHybrid = entry.name === "Hybrid RRF";
+          const mrr = Number((isHybrid ? data?.hybridMrr : data?.vectorMrr) ?? 0);
+          return (
+            <div key={String(entry.name)} style={{ display: "flex", alignItems: "center", gap: 6, fontSize: 12 }}>
+              <span
+                style={{
+                  width: 8,
+                  height: 8,
+                  borderRadius: 3,
+                  backgroundColor: entry.color ?? (isHybrid ? palette.hybrid : palette.vector),
+                }}
+              />
+              <span style={{ color: palette.label }}>{entry.name}</span>
+              <span
+                style={{
+                  marginLeft: "auto",
+                  fontFamily: MONO_FONT,
+                  fontWeight: 700,
+                  color: isHybrid ? palette.hybrid : palette.label,
+                }}
+              >
+                {Math.round(Number(entry.value ?? 0) * 100)}%
+              </span>
+              <span style={{ fontFamily: MONO_FONT, fontSize: 11, color: palette.tickAxis }}>
+                MRR {mrr.toFixed(4)}
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function LatencyTooltip({
+  active,
+  payload,
+  palette,
+}: {
+  active?: boolean;
+  payload?: ChartTooltipEntry[];
+  palette: ChartPalette;
+}) {
+  if (!active || !payload?.length) return null;
+  const entry = payload[0];
+  const data = entry?.payload;
+  const isTotal = String(data?.stage ?? "") === "Total retrieval";
+
+  return (
+    <div style={tooltipShellStyle(palette)}>
+      <p style={{ margin: 0, fontSize: 12, fontWeight: 600, color: palette.label }}>
+        {String(data?.stage ?? entry?.name ?? "Stage")}
+      </p>
+      <p style={{ margin: "2px 0 0", fontFamily: MONO_FONT, fontSize: 11, color: palette.tickAxis }}>
+        {String(data?.detail ?? "")}
+      </p>
+      <p
+        style={{
+          margin: "6px 0 0",
+          fontFamily: MONO_FONT,
+          fontSize: 13,
+          fontWeight: 700,
+          color: isTotal ? palette.total : palette.hybrid,
+        }}
+      >
+        {Number(entry?.value ?? 0).toLocaleString()} ms
+      </p>
+    </div>
+  );
+}
+
+function ChartGradients({ palette, idPrefix }: { palette: ChartPalette; idPrefix: string }) {
+  return (
+    <defs>
+      <linearGradient id={`${idPrefix}-vector`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor={palette.vector} stopOpacity={1} />
+        <stop offset="100%" stopColor={palette.vector} stopOpacity={0.6} />
+      </linearGradient>
+      <linearGradient id={`${idPrefix}-hybrid`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor={palette.hybrid} stopOpacity={1} />
+        <stop offset="100%" stopColor={palette.hybrid} stopOpacity={0.68} />
+      </linearGradient>
+      <linearGradient id={`${idPrefix}-total`} x1="0" y1="0" x2="0" y2="1">
+        <stop offset="0%" stopColor={palette.total} stopOpacity={1} />
+        <stop offset="100%" stopColor={palette.total} stopOpacity={0.68} />
+      </linearGradient>
+    </defs>
+  );
 }
 
 function PanelHeading({
@@ -150,13 +273,13 @@ function PanelHeading({
   return (
     <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 border-b px-5 py-3">
       <div>
-        <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-primary">
+        <p className="font-sans text-xs font-semibold text-primary">
           {eyebrow}
         </p>
         <h3 className="mt-1 font-heading text-base font-bold tracking-tight">{title}</h3>
       </div>
       {note && (
-        <p className="font-mono text-[11px] text-muted-foreground">{note}</p>
+        <p className="font-sans text-xs text-muted-foreground">{note}</p>
       )}
     </div>
   );
@@ -175,10 +298,11 @@ export function RetrievalComparisonChart() {
       <div className="px-3 pt-4" role="img" aria-label="Grouped bar chart of Recall at 5 by query category (factual, table lookup, cross-section) comparing vector-only and hybrid RRF retrieval. Both modes score 100 percent Recall at 5 and 1.0000 MRR in every category on the current 131-chunk corpus.">
         <ResponsiveContainer width="100%" height={250}>
           <BarChart data={BENCHMARK_DATA} margin={{ top: 24, right: 16, bottom: 4, left: -8 }} barCategoryGap="28%">
-            <CartesianGrid vertical={false} stroke={palette.grid} strokeDasharray="3 3" />
+            <ChartGradients palette={palette} idPrefix="recall" />
+            <CartesianGrid vertical={false} stroke={palette.grid} strokeOpacity={0.65} strokeDasharray="3 3" />
             <XAxis
               dataKey="category"
-              tick={{ fontSize: 10, fill: palette.tick, fontFamily: "JetBrains Mono, monospace" }}
+              tick={{ fontSize: 11, fill: palette.tick, fontFamily: SANS_FONT, fontWeight: 500 }}
               axisLine={{ stroke: palette.axisLine }}
               tickLine={false}
               interval={0}
@@ -187,62 +311,56 @@ export function RetrievalComparisonChart() {
               domain={[0, 1]}
               ticks={[0, 0.25, 0.5, 0.75, 1]}
               tickFormatter={(v: number) => `${Math.round(v * 100)}%`}
-              tick={{ fontSize: 10, fill: palette.tickAxis, fontFamily: "JetBrains Mono, monospace" }}
+              tick={{ fontSize: 10, fill: palette.tickAxis, fontFamily: MONO_FONT }}
               axisLine={false}
               tickLine={false}
             />
             <Tooltip
               cursor={{ fill: palette.cursor }}
-              contentStyle={tooltipStyleFor(palette)}
-              formatter={(value, name, item) => {
-                const payload = item?.payload as
-                  | { vectorMrr?: number; hybridMrr?: number }
-                  | undefined;
-                const mrr = name === "Hybrid RRF" ? payload?.hybridMrr : payload?.vectorMrr;
-                return [
-                  `${Math.round(Number(value ?? 0) * 100)}% · MRR ${Number(mrr ?? 0).toFixed(4)}`,
-                  name,
-                ];
-              }}
+              content={<BenchmarkTooltip palette={palette} />}
             />
-            <Bar dataKey="vectorRecall" name="Vector-only" fill={palette.vector} radius={[4, 4, 0, 0]} maxBarSize={34}>
+            <Bar dataKey="vectorRecall" name="Vector-only" fill="url(#recall-vector)" radius={[6, 6, 0, 0]} maxBarSize={34}>
               <LabelList
                 dataKey="vectorRecall"
                 position="top"
                 formatter={(v) => `${Math.round(Number(v ?? 0) * 100)}%`}
-                style={{ fontSize: 11, fontWeight: 600, fill: palette.tickAxis, fontFamily: "JetBrains Mono, monospace" }}
+                style={{ fontSize: 11, fontWeight: 600, fill: palette.tickAxis, fontFamily: MONO_FONT }}
               />
             </Bar>
-            <Bar dataKey="hybridRecall" name="Hybrid RRF" fill={palette.hybrid} radius={[4, 4, 0, 0]} maxBarSize={34}>
+            <Bar dataKey="hybridRecall" name="Hybrid RRF" fill="url(#recall-hybrid)" radius={[6, 6, 0, 0]} maxBarSize={34}>
               <LabelList
                 dataKey="hybridRecall"
                 position="top"
                 formatter={(v) => `${Math.round(Number(v ?? 0) * 100)}%`}
-                style={{ fontSize: 11, fontWeight: 700, fill: palette.hybrid, fontFamily: "JetBrains Mono, monospace" }}
+                style={{ fontSize: 11, fontWeight: 700, fill: palette.hybrid, fontFamily: MONO_FONT }}
               />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <figcaption className="space-y-1 border-t px-5 py-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
-        <div className="flex flex-wrap items-center gap-x-5 gap-y-1">
+      <figcaption className="space-y-1.5 border-t px-5 py-3 font-sans text-xs leading-relaxed text-muted-foreground">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-1 font-medium text-foreground">
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: palette.vector }} />
             Vector-only
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block h-2.5 w-2.5 rounded-[3px]" style={{ backgroundColor: palette.hybrid }} />
-            Hybrid RRF (k = 60)
+            Hybrid RRF (<span className="font-mono">k = 60</span>)
           </span>
-          <span className="ml-auto tabular-nums">
-            Overall (20 answerable): both modes 100% · MRR 1.0000
+          <span className="ml-auto">
+            Overall (20 answerable): both modes{" "}
+            <span className="font-mono tabular-nums">100%</span> · MRR{" "}
+            <span className="font-mono tabular-nums">1.0000</span>
           </span>
         </div>
         <p>
           Measured on the current 131-chunk corpus: FY2025 filings hold 4 chunks each, so
           ticker + FY filters scope retrieval to ≤ 4 candidates and both modes saturate
-          Recall@5. Retrieval-level refusal accuracy 0% (top-1 RRF 0.0164 exceeds the 0.014
-          harness proxy threshold); production refusal is generation-grounded fail-closed.
+          Recall@5. Retrieval-level refusal accuracy <span className="font-mono tabular-nums">0%</span> (top-1 RRF{" "}
+          <span className="font-mono tabular-nums">0.0164</span> exceeds the{" "}
+          <span className="font-mono tabular-nums">0.014</span> harness proxy threshold);
+          production refusal is generation-grounded fail-closed.
         </p>
       </figcaption>
     </figure>
@@ -262,49 +380,47 @@ export function LatencyBreakdownChart() {
       <div className="px-3 pt-4" role="img" aria-label="Horizontal bar chart of measured retrieval stage latency: query embedding 753 milliseconds, fused SQL lookup (HNSW plus GIN plus RRF) 535 milliseconds, total retrieval 1,288 milliseconds.">
         <ResponsiveContainer width="100%" height={168}>
           <BarChart data={LATENCY_DATA} layout="vertical" margin={{ top: 0, right: 72, bottom: 0, left: 8 }} barCategoryGap="26%">
-            <CartesianGrid horizontal={false} stroke={palette.grid} strokeDasharray="3 3" />
+            <ChartGradients palette={palette} idPrefix="latency" />
+            <CartesianGrid horizontal={false} stroke={palette.grid} strokeOpacity={0.65} strokeDasharray="3 3" />
             <XAxis type="number" hide domain={[0, 1500]} />
             <YAxis
               type="category"
               dataKey="stage"
               width={132}
-              tick={{ fontSize: 11, fill: palette.label, fontFamily: "JetBrains Mono, monospace" }}
+              tick={{ fontSize: 11, fill: palette.label, fontFamily: SANS_FONT, fontWeight: 500 }}
               axisLine={false}
               tickLine={false}
             />
             <Tooltip
               cursor={{ fill: palette.cursor }}
-              contentStyle={tooltipStyleFor(palette)}
-              formatter={(value, _name, item) => [
-                `${Number(value ?? 0).toLocaleString()} ms`,
-                (item?.payload as { detail?: string } | undefined)?.detail ?? "stage",
-              ]}
+              content={<LatencyTooltip palette={palette} />}
             />
-            <Bar dataKey="ms" radius={[0, 4, 4, 0]} maxBarSize={22}>
+            <Bar dataKey="ms" radius={[0, 6, 6, 0]} maxBarSize={22}>
               {LATENCY_DATA.map((entry) => (
                 <Cell
                   key={entry.stage}
-                  fill={entry.stage === "Total retrieval" ? palette.total : palette.hybrid}
+                  fill={entry.stage === "Total retrieval" ? "url(#latency-total)" : "url(#latency-hybrid)"}
                 />
               ))}
               <LabelList
                 dataKey="ms"
                 position="right"
                 formatter={(v) => `${Number(v ?? 0).toLocaleString()} ms`}
-                style={{ fontSize: 11, fontWeight: 600, fill: palette.label, fontFamily: "JetBrains Mono, monospace" }}
+                style={{ fontSize: 11, fontWeight: 600, fill: palette.label, fontFamily: MONO_FONT }}
               />
             </Bar>
           </BarChart>
         </ResponsiveContainer>
       </div>
-      <figcaption className="space-y-1 border-t px-5 py-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
+      <figcaption className="space-y-1.5 border-t px-5 py-3 font-sans text-xs leading-relaxed text-muted-foreground">
         <p>
-          Stages exactly as instrumented in <span className="text-foreground">RetrievalTraceSnapshot.latencyMs</span> —
+          Stages exactly as instrumented in{" "}
+          <span className="font-mono text-foreground">RetrievalTraceSnapshot.latencyMs</span> —
           query embedding, then one fused SQL lookup (HNSW cosine + tsvector GIN + RRF).
         </p>
         <p>
           Prev/next neighbor fetch runs after the fused query and is excluded from
-          totalRetrieval (retrieval.ts).
+          totalRetrieval (<span className="font-mono text-foreground">retrieval.ts</span>).
         </p>
       </figcaption>
     </figure>
@@ -312,6 +428,8 @@ export function LatencyBreakdownChart() {
 }
 
 export function CorpusStats() {
+  const reduceMotion = useReducedMotion();
+
   return (
     <div className="overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md">
       <PanelHeading
@@ -322,36 +440,77 @@ export function CorpusStats() {
       <div className="overflow-x-auto">
         <table className="w-full min-w-[520px] text-sm">
           <thead>
-            <tr className="border-b bg-muted/30 text-left font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              <th scope="col" className="px-5 py-2.5 font-semibold">Ticker</th>
-              <th scope="col" className="px-5 py-2.5 font-semibold">Company</th>
-              <th scope="col" className="px-5 py-2.5 text-right font-semibold">Fiscal year</th>
-              <th scope="col" className="px-5 py-2.5 text-right font-semibold">Form</th>
-              <th scope="col" className="px-5 py-2.5 text-right font-semibold">Chunks</th>
+            <tr className="border-b bg-muted/30 text-left font-sans text-xs font-medium text-muted-foreground">
+              <th scope="col" className="px-5 py-2.5 font-semibold">
+                <span className="inline-flex items-center gap-1.5">
+                  <Building2 className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
+                  Ticker
+                </span>
+              </th>
+              <th scope="col" className="px-5 py-2.5 font-semibold">
+                <span className="inline-flex items-center gap-1.5">
+                  <Landmark className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
+                  Company
+                </span>
+              </th>
+              <th scope="col" className="px-5 py-2.5 text-right font-semibold">
+                <span className="inline-flex items-center gap-1.5">
+                  <CalendarDays className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
+                  Fiscal year
+                </span>
+              </th>
+              <th scope="col" className="px-5 py-2.5 text-right font-semibold">
+                <span className="inline-flex items-center gap-1.5">
+                  <FileText className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
+                  Form
+                </span>
+              </th>
+              <th scope="col" className="px-5 py-2.5 text-right font-semibold">
+                <span className="inline-flex items-center gap-1.5">
+                  <Hash className="h-3.5 w-3.5 text-primary/70" aria-hidden="true" />
+                  Chunks
+                </span>
+              </th>
             </tr>
           </thead>
           <tbody>
-            {CORPUS_ROWS.map((row) => (
-              <tr key={`${row.ticker}-${row.fy}`} className="border-b transition-colors last:border-b-0 hover:bg-muted/30">
-                <td className="px-5 py-2.5 font-mono text-[13px] font-bold tabular-nums">{row.ticker}</td>
+            {CORPUS_ROWS.map((row, rowIndex) => (
+              <motion.tr
+                key={`${row.ticker}-${row.fy}`}
+                initial={reduceMotion ? false : { opacity: 0, y: 16 }}
+                whileInView={{ opacity: 1, y: 0 }}
+                viewport={{ once: true, amount: "some" }}
+                transition={{ duration: 0.45, delay: rowIndex * 0.05, ease: [0.16, 1, 0.3, 1] }}
+                className={`border-b transition-colors last:border-b-0 hover:bg-primary/[0.06] ${rowIndex % 2 === 1 ? "bg-muted/40" : ""}`}
+              >
+                <td className="px-5 py-2.5">
+                  <span className="inline-flex rounded-md bg-primary/10 px-2 py-0.5 font-mono text-[12px] font-bold text-primary tabular-nums ring-1 ring-primary/25 ring-inset">
+                    {row.ticker}
+                  </span>
+                </td>
                 <td className="px-5 py-2.5 text-muted-foreground">{row.company}</td>
                 <td className="px-5 py-2.5 text-right font-mono text-[13px] tabular-nums">FY{row.fy}</td>
                 <td className="px-5 py-2.5 text-right font-mono text-[13px] tabular-nums">10-K</td>
                 <td className="px-5 py-2.5 text-right font-mono text-[13px] font-medium tabular-nums">{row.chunks.toLocaleString()}</td>
-              </tr>
+              </motion.tr>
             ))}
           </tbody>
           <tfoot>
-            <tr className="bg-muted/30 font-mono text-[12px] font-semibold">
-              <td className="px-5 py-2.5" colSpan={4}>
-                Total corpus
+            <tr className="border-t-2 border-primary/25 bg-primary/[0.06] font-sans text-sm font-semibold">
+              <td className="px-5 py-3" colSpan={4}>
+                <span className="inline-flex items-center gap-1.5">
+                  <Layers className="h-4 w-4 text-primary/70" aria-hidden="true" />
+                  Total corpus
+                </span>
               </td>
-              <td className="px-5 py-2.5 text-right tabular-nums">{TOTAL_CHUNKS.toLocaleString()} chunks</td>
+              <td className="px-5 py-3 text-right">
+                <span className="font-mono font-bold tabular-nums">{TOTAL_CHUNKS.toLocaleString()}</span> chunks
+              </td>
             </tr>
           </tfoot>
         </table>
       </div>
-      <p className="border-t px-5 py-3 font-mono text-[11px] leading-relaxed text-muted-foreground">
+      <p className="border-t px-5 py-3 font-sans text-xs leading-relaxed text-muted-foreground">
         Counts queried live from Neon Postgres — chunks grouped by ticker · fiscal year
         (documents.chunk_count matches).
       </p>
