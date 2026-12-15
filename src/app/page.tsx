@@ -146,7 +146,7 @@ export default function LandingPage() {
                   <dt className="font-sans text-[11px] font-medium text-muted-foreground">
                     {kpi.label}
                   </dt>
-                  <dd className="mt-1 font-mono text-lg font-bold tabular-nums tracking-tight">
+                  <dd className="mt-1 font-sans text-lg font-bold tabular-nums tracking-tight">
                     {kpi.value}
                   </dd>
                 </div>
@@ -180,7 +180,7 @@ export default function LandingPage() {
           </div>
           </ScrollReveal>
 
-          <div className="mt-10 grid gap-6 lg:grid-cols-12">
+          <div className="mt-10 grid items-start gap-6 lg:grid-cols-12">
             <ScrollReveal className="lg:col-span-7">
               <RetrievalComparisonChart />
             </ScrollReveal>
@@ -262,14 +262,6 @@ export default function LandingPage() {
                 ))}
               </dl>
 
-              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-                TypeScript strict · Drizzle ORM · chunker, retrieval, and citation tests
-              </p>
-
-              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
-                TypeScript strict · Drizzle ORM · chunker, retrieval, and citation tests
-              </p>
-
               <div className="mt-8 pb-10">
                 <Signature />
               </div>
@@ -282,7 +274,7 @@ export default function LandingPage() {
       <footer className="footer-surface border-t">
         <ScrollReveal className="mx-auto w-full max-w-7xl px-5 sm:px-8">
           <div className="grid gap-10 py-12 md:grid-cols-12">
-            <div className="md:col-span-4">
+            <div className="md:col-span-5">
               <a
                 href="#top"
                 className="group inline-flex cursor-pointer items-center gap-2.5 rounded-md transition-opacity hover:opacity-85"
@@ -305,22 +297,7 @@ export default function LandingPage() {
               </p>
             </div>
 
-            <nav className="md:col-span-2" aria-label="Footer">
-              <p className="font-sans text-xs font-semibold text-foreground">Quick links</p>
-              <ul className="mt-4 space-y-3 text-sm font-medium">
-                <li>
-                  <Link
-                    href="/workspace"
-                    className="inline-flex items-center gap-1.5 text-primary transition-colors hover:text-primary/80"
-                  >
-                    Open Workspace
-                    <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                  </Link>
-                </li>
-              </ul>
-            </nav>
-
-            <div className="md:col-span-6">
+            <div className="md:col-span-7 md:pl-10 lg:justify-self-end lg:pl-0">
               <p className="font-sans text-xs font-semibold text-foreground">Project</p>
               <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
                 <li className="flex items-start gap-2">

@@ -406,7 +406,7 @@ export function LatencyBreakdownChart() {
               cursor={{ fill: palette.cursor }}
               content={<LatencyTooltip palette={palette} />}
             />
-            <Bar dataKey="ms" radius={[0, 6, 6, 0]} maxBarSize={22}>
+            <Bar dataKey="ms" radius={[0, 6, 6, 0]} maxBarSize={28}>
               {LATENCY_DATA.map((entry) => (
                 <Cell
                   key={entry.stage}

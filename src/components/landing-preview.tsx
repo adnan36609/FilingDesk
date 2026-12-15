@@ -228,7 +228,7 @@ export function LandingPreview() {
 
   return (
     <div
-      className="overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md"
+      className="overflow-hidden rounded-xl border bg-card font-sans shadow-sm transition-shadow hover:shadow-md"
       onMouseEnter={() => setIsHovered(true)}
       onMouseLeave={() => setIsHovered(false)}
       onFocus={() => setIsFocused(true)}
@@ -253,7 +253,7 @@ export function LandingPreview() {
           </span>
           Live citation specimen
         </span>
-        <span className="font-mono text-[10px] font-medium text-primary">
+        <span className="font-sans text-[11px] font-semibold tabular-nums text-primary">
           Hybrid RRF · k = 60
         </span>
       </div>
@@ -305,7 +305,7 @@ export function LandingPreview() {
               <p className="font-sans text-xs font-semibold text-muted-foreground">
                 Analyst question
               </p>
-              <p className="mt-1 text-sm font-medium leading-snug text-foreground">
+              <p className="mt-1 text-[15px] font-semibold leading-snug text-foreground">
                 {activeQuery.question}
               </p>
             </div>
@@ -315,7 +315,7 @@ export function LandingPreview() {
               <p className="font-sans text-xs font-semibold text-muted-foreground">
                 Grounded answer — click a citation
               </p>
-              <p className="mt-1.5 text-sm leading-relaxed text-foreground">
+              <p className="mt-1.5 text-[15px] leading-relaxed text-foreground">
                 {activeQuery.answer.map((segment, idx) => {
                   if (segment.type === "text") {
                     return <span key={idx}>{segment.text}</span>;
@@ -331,7 +331,7 @@ export function LandingPreview() {
                       whileTap={reduceMotion ? undefined : { scale: 0.92 }}
                       transition={{ type: "spring", stiffness: 500, damping: 28 }}
                       className={cn(
-                        "mx-0.5 inline-flex h-5 min-w-5 cursor-pointer items-center justify-center rounded border px-1 align-baseline font-mono text-[11px] font-semibold transition-colors",
+                        "mx-0.5 inline-flex h-5 min-w-5 cursor-pointer items-center justify-center rounded border px-1 align-baseline font-sans text-[11px] font-semibold transition-colors",
                         isSelected
                           ? "border-primary bg-primary text-primary-foreground"
                           : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20"
@@ -354,17 +354,17 @@ export function LandingPreview() {
             {...panelMotion}
           >
             <div className="rounded-lg border border-primary/30 bg-primary/[0.03] p-3.5">
-              <div className="flex items-center gap-1.5 text-xs font-semibold">
+              <div className="flex items-center gap-1.5 font-sans text-xs font-semibold">
                 <BookOpen className="h-3.5 w-3.5 text-primary" />
                 <span>
                   Source [{selectedCitation.n}] — {selectedCitation.ticker} FY{selectedCitation.fiscalYear} ·{" "}
                   {selectedCitation.itemSection}
                 </span>
-                <span className="ml-auto font-mono text-[11px] font-normal text-muted-foreground">
+                <span className="ml-auto font-sans text-[11px] font-normal tabular-nums text-muted-foreground">
                   Chunk #{selectedCitation.chunkIndex}
                 </span>
               </div>
-              <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+              <p className="mt-2 text-[13px] leading-relaxed text-foreground/75">
                 {selectedCitation.passage}
               </p>
             </div>
@@ -375,7 +375,7 @@ export function LandingPreview() {
                 <dt className="font-sans text-[10px] font-medium text-muted-foreground">
                   Vector rank
                 </dt>
-                <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums">
+                <dd className="mt-0.5 font-sans text-sm font-bold tabular-nums">
                   #{selectedCitation.vectorRank}
                 </dd>
               </div>
@@ -383,7 +383,7 @@ export function LandingPreview() {
                 <dt className="font-sans text-[10px] font-medium text-muted-foreground">
                   FTS rank
                 </dt>
-                <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums">
+                <dd className="mt-0.5 font-sans text-sm font-bold tabular-nums">
                   {selectedCitation.ftsRank ? `#${selectedCitation.ftsRank}` : "—"}
                 </dd>
               </div>
@@ -391,7 +391,7 @@ export function LandingPreview() {
                 <dt className="font-sans text-[10px] font-medium text-muted-foreground">
                   RRF score
                 </dt>
-                <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums text-primary">
+                <dd className="mt-0.5 font-sans text-sm font-bold tabular-nums text-primary">
                   {selectedCitation.rrfScore.toFixed(5)}
                 </dd>
               </div>
@@ -399,7 +399,7 @@ export function LandingPreview() {
                 <dt className="font-sans text-[10px] font-medium text-muted-foreground">
                   Retrieval
                 </dt>
-                <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums">
+                <dd className="mt-0.5 font-sans text-sm font-bold tabular-nums">
                   {activeQuery.traceLatencyMs.toLocaleString()} ms
                 </dd>
               </div>

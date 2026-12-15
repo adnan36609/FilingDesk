@@ -14,42 +14,43 @@ const kalam = Kalam({
   display: "swap",
 });
 
+// Deep heading-blue gradient (saturated blue/azure hues 228–240 only — no
+// indigo or purple), a shade darker than the landing ".text-gradient-accent".
+const ACCENT_GRADIENT =
+  "bg-[linear-gradient(100deg,oklch(0.3_0.12_240)_0%,oklch(0.42_0.17_238)_55%,oklch(0.54_0.14_228)_100%)] dark:bg-[linear-gradient(100deg,oklch(0.72_0.12_240)_0%,oklch(0.8_0.1_232)_55%,oklch(0.86_0.07_220)_100%)]";
+
 interface SignatureProps {
-  accent?: string;
   className?: string;
 }
 
-export function Signature({ accent = "#00d68f", className }: SignatureProps) {
+export function Signature({ className }: SignatureProps) {
   return (
     <div
-      style={{ "--sig-accent": accent } as React.CSSProperties}
-      className={`flex items-center justify-end gap-[0.6rem] py-4 ${caveat.variable} ${kalam.variable} ${className || ""}`}
+      className={`group flex items-center justify-end gap-[0.6rem] py-4 ${caveat.variable} ${kalam.variable} ${className || ""}`}
     >
-      {/* Far left: short solid horizontal line, 72px wide and 1.5px thick on desktop, 48px on mobile */}
+      {/* Leading rule: short 24px bar that expands slightly on hover */}
       <span
-        className="h-[1.5px] w-[48px] sm:w-[72px] shrink-0 bg-[var(--sig-accent)]"
+        className={`h-[2px] w-6 shrink-0 rounded-full transition-all duration-200 ease-out group-hover:w-8 motion-reduce:transition-none ${ACCENT_GRADIENT}`}
         aria-hidden="true"
       />
 
-      {/* Next: "Developed by" in Caveat weight 500, size ~1.5rem (scaled down 20% on <640px), grey color, rotated -2deg */}
+      {/* "Developed by" in Caveat weight 500, high-contrast dark ink, rotated -2deg */}
       <span
-        className="font-[family-name:var(--font-signature-caveat)] text-[1.2rem] sm:text-[1.5rem] font-medium text-[#6b7280] dark:text-[#9ca3af] -rotate-[2deg] inline-block select-none"
-        style={{ transform: "rotate(-2deg)" }}
+        className="inline-block -rotate-[2deg] font-[family-name:var(--font-signature-caveat)] text-[1.2rem] font-medium text-zinc-950 select-none sm:text-[1.5rem] dark:text-zinc-50"
       >
         Developed by
       </span>
 
-      {/* Last: "Adnan." in Kalam weight 700, size ~1.75rem (scaled down 20% on <640px), accent color, with a 2px underline sitting 4px below spanning full width */}
+      {/* "Adnan." in Kalam weight 700 with the deep blue gradient, plus the
+          matching tilted gradient underline beneath it */}
       <span
-        className="font-[family-name:var(--font-signature-kalam)] text-[1.4rem] sm:text-[1.75rem] font-bold text-[var(--sig-accent)] relative inline-block select-none pb-[4px]"
-        style={{
-          textDecoration: "underline",
-          textDecorationThickness: "2px",
-          textDecorationColor: "var(--sig-accent)",
-          textUnderlineOffset: "4px",
-        }}
+        className={`relative inline-block bg-clip-text pb-[6px] font-[family-name:var(--font-signature-kalam)] text-[1.4rem] font-bold text-transparent select-none sm:text-[1.75rem] ${ACCENT_GRADIENT}`}
       >
         Adnan.
+        <span
+          className={`absolute bottom-0 left-0 h-[2px] w-3/4 origin-left -rotate-2 rounded-full opacity-70 transition-all duration-200 group-hover:w-full group-hover:opacity-100 motion-reduce:transition-none ${ACCENT_GRADIENT}`}
+          aria-hidden="true"
+        />
       </span>
     </div>
   );
