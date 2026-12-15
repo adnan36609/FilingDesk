@@ -6,7 +6,7 @@ FilingDesk is a grounded financial research workstation for querying SEC Form 10
 
 ## Architecture & Key Capabilities
 
-- **Hybrid Retrieval (`src/lib/retrieval.ts`)**: Generates 768-dimensional embeddings (`gemini-embedding-001`) and combines vector cosine similarity (`pgvector` HNSW index) with PostgreSQL lexical full-text search (`tsvector` + GIN index) using Reciprocal Rank Fusion ($k = 60$). Supports optional `ticker` and `fiscalYear` filtering and fetches previous/next neighbor chunks for surrounding context.
+- **Hybrid Retrieval (`src/lib/retrieval.ts`)**: Generates 768-dimensional embeddings (`gemini-embedding-001`) and combines vector cosine similarity (`pgvector` HNSW index on `chunks(embedding)`, planner-dependent — see Vector Index Plan below) with PostgreSQL lexical full-text search (`tsvector` + GIN index) using Reciprocal Rank Fusion ($k = 60$). Supports optional `ticker` and `fiscalYear` filtering and fetches previous/next neighbor chunks for surrounding context.
 - **Table-Aware Chunking (`src/lib/chunker.ts`)**: Splits filings along SEC `Item` headings while preserving Markdown tables (`| ... |`), prevents prose overlap from bleeding into table blocks, and splits oversized tables into sub-tables while repeating header and separator rows.
 - **Fail-Closed Grounding (`src/lib/citations.ts`)**: Enforces inline numbered citations (`[1]..[N]`), strips out-of-range citation markers both during streaming and in post-stream validation, and returns a deterministic refusal when supporting evidence is absent or insufficient.
 - **Streaming & Observability Workstation (`src/app/page.tsx`, `src/components/`)**: Three-pane workstation with analyst thread history, ticker and fiscal-year filter controls, real-time NDJSON status/token/citation/done events, and a `SourceDrawer` displaying the cited passage, surrounding context chunks, and retrieval trace metrics.
@@ -19,12 +19,35 @@ FilingDesk includes an evaluation harness (`scripts/eval.ts`) across factual, ta
 
 | Metric | Hybrid Retrieval Result |
 | --- | --- |
+| **Total N** | `41` queries (7 factual + 7 table + 6 cross-section + 12 unanswerable) |
 | **Recall@5** | `100%` |
 | **MRR** | `1.0000` |
 | **Avg. Retrieval Latency** | `~839 ms` |
-| **Grounding Policy** | Fail-closed citations + low-score/unanswerable refusal |
+| **Refusal Accuracy** | Fail-closed citation validation with refusal on insufficient evidence |
 
-These are **retrieval-level** results measured on the seeded demo filings (AAPL/NVDA/MSFT FY2025) — they validate that the right chunks surface, not end-to-end LLM answer correctness. Re-run with `npx tsx scripts/eval.ts` whenever the indexed corpus changes; figures vary with the corpus and embedding model.
+### Vector-only vs. Hybrid Comparison
+
+| Category | Vector-Only | Hybrid (RRF) | N |
+| --- | --- | --- | --- |
+| Factual | – | – | 11 |
+| Table | – | – | 8 |
+| Cross-section | – | – | 9 |
+| Unanswerable | – | – | 12 |
+| **Overall** | **–** | **–** | **41** |
+
+These are **retrieval-level** results measured on the seeded demo filings (AAPL/NVDA/MSFT FY2025) — they validate that the right chunks surface, not end-to-end LLM answer correctness. Citation validation rejects out-of-range markers and returns a deterministic refusal when supporting evidence is absent or insufficient; this is a heuristic grounding check, not a numeric guarantee of factual correctness. Re-run with `npx tsx scripts/eval.ts` whenever the indexed corpus changes; figures vary with the corpus and embedding model.
+
+### Vector Index Plan
+
+The `pgvector` HNSW index on `chunks(embedding)` supports `ORDER BY embedding <=> ? LIMIT k` nearest-neighbor scans. However, the retrieval query in `src/lib/retrieval.ts` wraps the vector search in CTEs with a `ROW_NUMBER() OVER (ORDER BY embedding <=> ...)` window function and a `WHERE` filter on ticker/fiscalYear. On a small corpus the Postgres planner may choose a sequential scan over the filtered chunks rather than the HNSW index, because the window function can force materialization of the filtered set before ranking.
+
+Verify the actual plan against your production corpus with:
+
+```sql
+EXPLAIN ANALYZE ...  -- run against the retrieval query shape in retrieval.ts
+```
+
+If Postgres does not select the HNSW index, consider flattening the CTE structure or raising `work_mem`, but do not overclaim index usage without measuring.
 
 ---
 
