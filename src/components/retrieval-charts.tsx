@@ -168,7 +168,7 @@ export function RetrievalComparisonChart() {
   return (
     <figure className="overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md">
       <PanelHeading
-        eyebrow="Chart A · Per-category recall"
+        eyebrow="Retrieval accuracy"
         title="Recall@5 by query category"
         note="vector-only vs hybrid · scripts/eval.ts"
       />
@@ -255,8 +255,8 @@ export function LatencyBreakdownChart() {
   return (
     <figure className="overflow-hidden rounded-xl border bg-card transition-shadow hover:shadow-md">
       <PanelHeading
-        eyebrow="Chart B · Latency breakdown"
-        title="Instrumented retrieval stages"
+        eyebrow="Stage timing"
+        title="Retrieval latency breakdown"
         note="hybrid means · ms per query"
       />
       <div className="px-3 pt-4" role="img" aria-label="Horizontal bar chart of measured retrieval stage latency: query embedding 753 milliseconds, fused SQL lookup (HNSW plus GIN plus RRF) 535 milliseconds, total retrieval 1,288 milliseconds.">
