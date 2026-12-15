@@ -23,30 +23,36 @@ describe("retrieveHybridChunks", () => {
         embedQueryMock.mockResolvedValue([0.12, -0.34, 0.56]);
     });
 
-    it("returns ranked citations with prev/next chunk neighbors and trace telemetry", async () => {
+    it("returns ranked citations with prev/next chunk neighbors from a single batched neighbor query", async () => {
+        const candidate = {
+            id: "chunk-2",
+            documentId: "11111111-1111-4111-8111-111111111111",
+            ticker: "NVDA",
+            companyName: "NVIDIA CORP",
+            fiscalYear: 2026,
+            filingType: "10-K",
+            itemSection: "ITEM 7. MD&A",
+            chunkIndex: 2,
+            content: "Data Center revenue reached record levels.",
+            vectorRank: 1,
+            ftsRank: 2,
+            rrfScore: 1 / 61 + 1 / 62,
+        };
+
         dbExecuteMock
+            .mockResolvedValueOnce({ rows: [candidate] })
             .mockResolvedValueOnce({
                 rows: [
                     {
-                        id: "chunk-2",
-                        documentId: "11111111-1111-4111-8111-111111111111",
-                        ticker: "NVDA",
-                        companyName: "NVIDIA CORP",
-                        fiscalYear: 2026,
-                        filingType: "10-K",
-                        itemSection: "ITEM 7. MD&A",
-                        chunkIndex: 2,
-                        content: "Data Center revenue reached record levels.",
-                        vectorRank: 1,
-                        ftsRank: 2,
-                        rrfScore: 1 / 61 + 1 / 62,
+                        documentId: candidate.documentId,
+                        chunkIndex: 1,
+                        content: "Previous chunk context.",
                     },
-                ],
-            })
-            .mockResolvedValueOnce({
-                rows: [
-                    { chunk_index: 1, content: "Previous chunk context." },
-                    { chunk_index: 3, content: "Next chunk context." },
+                    {
+                        documentId: candidate.documentId,
+                        chunkIndex: 3,
+                        content: "Next chunk context.",
+                    },
                 ],
             });
 
@@ -60,6 +66,7 @@ describe("retrieveHybridChunks", () => {
         });
 
         expect(embedQueryMock).toHaveBeenCalledWith("Data Center revenue growth");
+        // One hybrid search query + one batched neighbors query (no N+1).
         expect(dbExecuteMock).toHaveBeenCalledTimes(2);
         expect(result.hasEvidence).toBe(true);
         expect(result.trace.filters).toEqual({ ticker: "NVDA", fiscalYear: 2026 });
@@ -79,7 +86,7 @@ describe("retrieveHybridChunks", () => {
         expect(result.citations[0].rrfScore).toBeCloseTo(1 / 61 + 1 / 62, 6);
     });
 
-    it("marks hasEvidence false and insufficientEvidence true when no rows match", async () => {
+    it("performs zero neighbor queries when there are no candidates", async () => {
         dbExecuteMock.mockResolvedValueOnce({ rows: [] });
 
         const result = await retrieveHybridChunks({
@@ -87,6 +94,7 @@ describe("retrieveHybridChunks", () => {
             ticker: "ALL",
         });
 
+        expect(dbExecuteMock).toHaveBeenCalledTimes(1);
         expect(result.hasEvidence).toBe(false);
         expect(result.citations).toEqual([]);
         expect(result.trace.candidateCount).toBe(0);

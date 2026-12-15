@@ -36,7 +36,8 @@ type CandidateRow = {
 
 type NeighborRow = {
   [key: string]: unknown;
-  chunk_index: number;
+  documentId: string;
+  chunkIndex: number;
   content: string;
 };
 
@@ -164,18 +165,44 @@ export async function retrieveHybridChunks(
   const candidates = extractRows<CandidateRow>(rawRows);
 
   const citations: CitationSnapshot[] = [];
-  for (let i = 0; i < candidates.length; i++) {
-    const item = candidates[i];
+  const neighborContentByKey = new Map<string, string>();
+
+  if (candidates.length > 0) {
+    // Batch all prev/next neighbor lookups into a single query instead of
+    // one query per candidate (eliminates the previous N+1 pattern).
+    const neighborKeys = candidates.flatMap((item) => [
+      { documentId: item.documentId, chunkIndex: item.chunkIndex - 1 },
+      { documentId: item.documentId, chunkIndex: item.chunkIndex + 1 },
+    ]);
+
     const neighborsRaw = await db.execute<NeighborRow>(sql`
-      SELECT chunk_index, content
+      SELECT
+        document_id AS "documentId",
+        chunk_index AS "chunkIndex",
+        content
       FROM chunks
-      WHERE document_id = ${item.documentId}::uuid
-        AND chunk_index IN (${item.chunkIndex - 1}, ${item.chunkIndex + 1})
+      WHERE (${sql.join(
+        neighborKeys.map(
+          (k) => sql`(${k.documentId}::uuid, ${k.chunkIndex})`
+        ),
+        sql`, `
+      )})
     `);
 
     const neighborList = extractRows<NeighborRow>(neighborsRaw);
-    const prevRow = neighborList.find((r) => r.chunk_index === item.chunkIndex - 1);
-    const nextRow = neighborList.find((r) => r.chunk_index === item.chunkIndex + 1);
+    for (const row of neighborList) {
+      neighborContentByKey.set(`${row.documentId}:${row.chunkIndex}`, row.content);
+    }
+  }
+
+  for (let i = 0; i < candidates.length; i++) {
+    const item = candidates[i];
+    const prevContent =
+      neighborContentByKey.get(`${item.documentId}:${item.chunkIndex - 1}`) ??
+      null;
+    const nextContent =
+      neighborContentByKey.get(`${item.documentId}:${item.chunkIndex + 1}`) ??
+      null;
 
     citations.push({
       citationNumber: i + 1,
@@ -188,8 +215,8 @@ export async function retrieveHybridChunks(
       itemSection: item.itemSection,
       chunkIndex: item.chunkIndex,
       content: item.content,
-      prevContent: prevRow?.content ?? null,
-      nextContent: nextRow?.content ?? null,
+      prevContent: prevContent,
+      nextContent: nextContent,
       vectorRank: item.vectorRank,
       ftsRank: item.ftsRank,
       rrfScore: Number(item.rrfScore.toFixed(6)),

@@ -9,6 +9,7 @@ import {
   ChevronDown,
   ChevronRight,
   Clock,
+  FileSearch,
   FileText,
   Filter,
   MessageSquare,
@@ -250,8 +251,8 @@ export function SidebarPane({
               aria-label="FilingDesk Home"
               className="group flex min-w-0 items-center gap-2.5 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
             >
-              <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-primary font-mono text-xs font-bold tracking-tight text-primary-foreground transition-transform group-hover:scale-105">
-                FD
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-md bg-gradient-to-br from-primary to-primary/60 text-primary-foreground shadow-sm ring-1 ring-primary/25 transition-transform group-hover:scale-105">
+                <FileSearch className="h-[18px] w-[18px]" strokeWidth={2} aria-hidden="true" />
               </div>
               <div className="min-w-0">
                 <div className="truncate font-sans text-sm font-bold tracking-tight text-foreground transition-colors group-hover:text-primary">
@@ -267,7 +268,7 @@ export function SidebarPane({
               size="sm"
               variant="outline"
               onClick={onCreateChat}
-              className="h-7 shrink-0 cursor-pointer gap-1 px-2 text-xs"
+              className="h-7 shrink-0 cursor-pointer gap-1 px-2 font-sans text-xs font-semibold shadow-2xs transition-colors hover:border-primary/40 hover:text-primary"
             >
               <Plus className="h-3.5 w-3.5" />
               New
@@ -275,26 +276,32 @@ export function SidebarPane({
           </div>
 
           {/* Compact Analyst Session Strip */}
-          <div className="flex items-center justify-between gap-2 rounded-lg border bg-background px-2.5 py-1.5">
+          <div
+            className="flex items-center justify-between gap-2 rounded-lg border border-border bg-background px-2.5 py-1.5 shadow-2xs"
+            title={`${userName} · ${userRole}`}
+          >
             <div className="flex min-w-0 items-center gap-1.5">
-              <span className="truncate text-xs font-medium">{userName}</span>
+              <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" aria-hidden="true" />
+              <span className="truncate font-sans text-xs font-semibold text-foreground">
+                {userName}
+              </span>
               {isDemoActive && (
-                <Badge variant="secondary" className="h-4 shrink-0 px-1.5 text-[10px]">
+                <Badge
+                  variant="secondary"
+                  className="h-4 shrink-0 px-1.5 font-sans text-[10px] font-semibold"
+                >
                   Demo
                 </Badge>
               )}
-              <span className="hidden truncate text-[11px] text-muted-foreground xl:inline">
-                · {userRole}
-              </span>
             </div>
             <Button
               size="sm"
               variant="ghost"
               onClick={onActivateDemo}
-              className="h-6 shrink-0 cursor-pointer gap-1 px-1.5 text-[11px] text-muted-foreground hover:text-foreground"
+              className="h-6 shrink-0 cursor-pointer gap-1 px-1.5 font-sans text-[11px] font-medium text-muted-foreground hover:text-foreground"
               title="Reset demo analyst session"
             >
-              <RotateCcw className="h-3 w-3" />
+              <RotateCcw className="h-3 w-3" aria-hidden="true" />
               <span>Reset</span>
             </Button>
           </div>
@@ -306,12 +313,13 @@ export function SidebarPane({
         <div ref={sidebarBodyRef} className="flex min-h-0 flex-1 flex-col overflow-hidden">
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             <div className="flex shrink-0 items-center justify-between px-4 pt-3 pb-1.5">
-              <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground">
-                Analyst Threads ({chats.length})
+              <span className="font-sans text-xs font-semibold text-muted-foreground">
+                Analyst Threads{" "}
+                <span className="font-mono tabular-nums">({chats.length})</span>
               </span>
             </div>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-2 pb-2">
+            <div className="workspace-scroll min-h-0 flex-1 overflow-y-auto px-2 pb-2">
               {isLoadingWorkspace ? (
                 <SidebarListSkeleton rows={4} />
               ) : chats.length === 0 ? (
@@ -332,10 +340,10 @@ export function SidebarPane({
                         onMouseEnter={(e) => handleThreadMouseEnter(e, chat)}
                         onMouseLeave={handleThreadMouseLeave}
                         className={cn(
-                          "group flex items-center justify-between gap-1 rounded-md px-2.5 py-2 text-xs transition-colors",
+                          "group flex items-center justify-between gap-1 rounded-md border px-2.5 py-2 text-xs transition-colors",
                           isActive
-                            ? "border bg-background font-semibold text-foreground shadow-2xs"
-                            : "text-muted-foreground hover:bg-background/70 hover:text-foreground"
+                            ? "border-primary/50 bg-primary/[0.08] font-semibold text-foreground shadow-2xs shadow-[inset_2px_0_0_0_var(--primary)]"
+                            : "border-transparent text-muted-foreground hover:border-border hover:bg-background/70 hover:text-foreground"
                         )}
                       >
                         <button
@@ -416,14 +424,17 @@ export function SidebarPane({
               <button
                 type="button"
                 onClick={handleToggleCollapse}
-                className="flex min-w-0 cursor-pointer items-center gap-1 text-left font-mono text-[10.5px] font-semibold uppercase tracking-[0.12em] text-muted-foreground hover:text-foreground"
+                className="flex min-w-0 cursor-pointer items-center gap-1 text-left font-sans text-xs font-semibold text-muted-foreground hover:text-foreground"
               >
                 {filingsExpanded ? (
                   <ChevronDown className="h-3.5 w-3.5 shrink-0" />
                 ) : (
                   <ChevronRight className="h-3.5 w-3.5 shrink-0" />
                 )}
-                <span className="truncate">Indexed Filings ({documents.length})</span>
+                <span className="truncate">
+                  Indexed Filings{" "}
+                  <span className="font-mono tabular-nums">({documents.length})</span>
+                </span>
               </button>
 
               <div className="flex shrink-0 items-center gap-1">
@@ -462,7 +473,7 @@ export function SidebarPane({
             </div>
 
             {filingsExpanded && (
-              <div className="min-h-0 flex-1 overflow-y-auto px-3 pb-8">
+              <div className="workspace-scroll min-h-0 flex-1 overflow-y-auto px-3 pb-8">
                 {isLoadingWorkspace ? (
                   <SidebarListSkeleton rows={3} />
                 ) : documents.length === 0 ? (
@@ -480,16 +491,23 @@ export function SidebarPane({
                           type="button"
                           onClick={() => onSelectTickerBadge(doc.ticker)}
                           className={cn(
-                            "flex w-full cursor-pointer items-center justify-between rounded-md border px-2.5 py-2 text-left transition-colors",
+                            "flex w-full cursor-pointer items-center justify-between rounded-md border px-2.5 py-2 text-left shadow-2xs transition-colors",
                             isFiltered
-                              ? "border-primary bg-primary/10"
-                              : "bg-background/80 hover:bg-background"
+                              ? "border-primary/60 bg-primary/[0.08]"
+                              : "border-border/80 bg-background/80 hover:border-primary/35 hover:bg-primary/[0.04]"
                           )}
                         >
                           <div className="min-w-0 pr-2">
                             <div className="flex items-center gap-1.5">
                               <FileText className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
-                              <span className="font-mono text-xs font-semibold">
+                              <span
+                                className={cn(
+                                  "inline-flex rounded px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums ring-1 ring-inset",
+                                  isFiltered
+                                    ? "bg-primary text-primary-foreground ring-primary"
+                                    : "bg-primary/10 text-primary ring-primary/25"
+                                )}
+                              >
                                 {doc.ticker}
                               </span>
                               <Badge variant="outline" className="h-4 px-1.5 font-mono text-[10px]">
@@ -504,7 +522,7 @@ export function SidebarPane({
                             </p>
                           </div>
                           <span className="shrink-0 font-mono text-[10px] font-medium tabular-nums text-muted-foreground">
-                            {doc.chunkCount}c
+                            {doc.chunkCount} chunks
                           </span>
                         </button>
                       );
@@ -524,7 +542,7 @@ export function SidebarPane({
           className="pointer-events-none fixed z-40 w-72 rounded-xl border bg-popover/95 p-3 text-popover-foreground shadow-xl backdrop-blur-xs"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.12em] text-primary">
+            <span className="font-sans text-xs font-semibold text-primary">
               Thread Insight
             </span>
             <span className="font-mono text-[10px] text-muted-foreground">
@@ -538,7 +556,7 @@ export function SidebarPane({
             {normalizeThreadTitle(hoveredChat.chat.title)}
           </p>
 
-          <div className="mt-2.5 space-y-1.5 border-t pt-2 font-mono text-[10.5px] text-muted-foreground">
+          <div className="mt-2.5 space-y-1.5 border-t pt-2 font-sans text-xs text-muted-foreground">
             <div className="flex items-center gap-1.5">
               <Filter className="h-3 w-3 shrink-0 text-foreground/70" />
               <span>
@@ -583,7 +601,7 @@ export function SidebarPane({
                   <AlertTriangle className="h-4 w-4" />
                 </div>
                 <div>
-                  <div className="font-mono text-[10px] font-semibold uppercase tracking-[0.14em] text-destructive">
+                  <div className="font-sans text-xs font-semibold text-destructive">
                     Confirm Thread Deletion
                   </div>
                   <h3
@@ -609,7 +627,7 @@ export function SidebarPane({
               <p className="text-xs font-semibold leading-snug text-foreground">
                 {normalizeThreadTitle(threadToDelete.title)}
               </p>
-              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[10.5px] text-muted-foreground">
+              <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 font-sans text-xs text-muted-foreground">
                 <span>
                   Scope:{" "}
                   <strong className="font-medium text-foreground">

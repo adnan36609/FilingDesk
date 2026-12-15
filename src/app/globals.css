@@ -153,6 +153,31 @@
   background-color: var(--footer-background);
 }
 
+/* Thin, intentional scrollbars for workspace rails/columns (hover-revealed
+   feel via muted thumb that deepens on hover). */
+.workspace-scroll {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
+
+.workspace-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.workspace-scroll::-webkit-scrollbar-thumb {
+  background: var(--border);
+  border-radius: 999px;
+}
+
+.workspace-scroll::-webkit-scrollbar-thumb:hover {
+  background: var(--muted-foreground);
+}
+
+.workspace-scroll::-webkit-scrollbar-track {
+  background: transparent;
+}
+
 /* Builder signature under the provenance table: expressive italic with a
    primary underline that glows on hover. The vertical lift only applies
    when the user has not requested reduced motion. */

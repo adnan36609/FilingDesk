@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { AnimatePresence, motion } from "framer-motion";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import {
   AlertTriangle,
   ArrowUp,
@@ -106,7 +106,7 @@ function renderInlineCitations(
         className={cn(
           "mx-0.5 inline-flex h-5 min-w-5 cursor-pointer items-center justify-center rounded border px-1 align-baseline font-mono text-[11px] font-semibold transition-colors",
           isSelected
-            ? "border-primary bg-primary text-primary-foreground"
+            ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
             : "border-primary/30 bg-primary/10 text-primary hover:bg-primary/20"
         )}
         title={`Inspect source [${num}]: ${found.ticker} FY${found.fiscalYear} — ${found.itemSection}`}
@@ -165,16 +165,16 @@ function FormattedAssistantContent({
         remarkPlugins={[remarkGfm]}
         components={{
           p: ({ children }) => (
-            <p className="mb-2.5 last:mb-0">{transformChildren(children)}</p>
+            <p className="mb-2.5 text-[15px] leading-relaxed last:mb-0">{transformChildren(children)}</p>
           ),
           li: ({ children }) => (
-            <li className="mb-1">{transformChildren(children)}</li>
+            <li className="mb-1 text-[15px] leading-relaxed">{transformChildren(children)}</li>
           ),
           td: ({ children }) => (
-            <td className="border px-2 py-1.5">{transformChildren(children)}</td>
+            <td className="border px-2 py-1.5 text-[13px] leading-relaxed">{transformChildren(children)}</td>
           ),
           th: ({ children }) => (
-            <th className="border bg-muted/60 px-2 py-1.5 text-left font-semibold">
+            <th className="border bg-muted/60 px-2 py-1.5 text-left text-[13px] font-semibold">
               {transformChildren(children)}
             </th>
           ),
@@ -212,6 +212,7 @@ export function ChatPane({
   isDark = false,
   onToggleTheme,
 }: ChatPaneProps) {
+  const reduceMotion = useReducedMotion();
   const [input, setInput] = useState("");
   const bottomRef = useRef<HTMLDivElement | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement | null>(null);
@@ -232,19 +233,19 @@ export function ChatPane({
 
   return (
     <section className="flex h-full min-h-0 min-w-0 flex-1 flex-col overflow-hidden bg-background">
-      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-background px-5 py-3">
+      <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b bg-background px-5 py-3 shadow-2xs">
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="mr-1 font-sans text-xs font-medium text-muted-foreground">
             Ticker
           </span>
           <button
             type="button"
             onClick={() => onChangeTicker(null)}
             className={cn(
-              "cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+              "cursor-pointer rounded-full border px-2.5 py-1 font-sans text-xs font-medium shadow-2xs transition-colors",
               selectedTicker === null
-                ? "border-primary bg-primary text-primary-foreground"
-                : "bg-muted/40 text-muted-foreground hover:text-foreground"
+                ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
+                : "border-border/80 bg-muted/40 text-muted-foreground hover:border-primary/35 hover:text-foreground"
             )}
           >
             All
@@ -255,10 +256,10 @@ export function ChatPane({
               type="button"
               onClick={() => onChangeTicker(selectedTicker === t ? null : t)}
               className={cn(
-                "cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                "cursor-pointer rounded-full border px-2.5 py-1 font-mono text-xs font-medium tabular-nums shadow-2xs transition-colors",
                 selectedTicker === t
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "bg-muted/40 text-muted-foreground hover:text-foreground"
+                  ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
+                  : "border-border/80 bg-muted/40 text-muted-foreground hover:border-primary/35 hover:text-foreground"
               )}
             >
               {t}
@@ -267,17 +268,17 @@ export function ChatPane({
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
-          <span className="mr-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+          <span className="mr-1 font-sans text-xs font-medium text-muted-foreground">
             FY
           </span>
           <button
             type="button"
             onClick={() => onChangeYear(null)}
             className={cn(
-              "cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+              "cursor-pointer rounded-full border px-2.5 py-1 font-sans text-xs font-medium shadow-2xs transition-colors",
               selectedYear === null
-                ? "border-primary bg-primary text-primary-foreground"
-                : "bg-muted/40 text-muted-foreground hover:text-foreground"
+                ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
+                : "border-border/80 bg-muted/40 text-muted-foreground hover:border-primary/35 hover:text-foreground"
             )}
           >
             All Years
@@ -288,10 +289,10 @@ export function ChatPane({
               type="button"
               onClick={() => onChangeYear(selectedYear === yr ? null : yr)}
               className={cn(
-                "cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition-colors",
+                "cursor-pointer rounded-full border px-2.5 py-1 font-mono text-xs font-medium tabular-nums shadow-2xs transition-colors",
                 selectedYear === yr
-                  ? "border-primary bg-primary text-primary-foreground"
-                  : "bg-muted/40 text-muted-foreground hover:text-foreground"
+                  ? "border-primary bg-primary font-semibold text-primary-foreground shadow-sm"
+                  : "border-border/80 bg-muted/40 text-muted-foreground hover:border-primary/35 hover:text-foreground"
               )}
             >
               FY{yr}
@@ -315,7 +316,7 @@ export function ChatPane({
             <button
               type="button"
               onClick={onToggleTheme}
-              className="ml-1 inline-flex cursor-pointer items-center justify-center rounded-md border bg-muted/40 p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+              className="ml-1 inline-flex cursor-pointer items-center justify-center rounded-md border bg-muted/40 p-1.5 text-muted-foreground shadow-2xs transition-colors hover:border-primary/35 hover:bg-muted hover:text-foreground"
               title={isDark ? "Switch to Light Mode" : "Switch to Dark Mode"}
               aria-label="Toggle theme"
             >
@@ -331,36 +332,45 @@ export function ChatPane({
             <button
               type="button"
               onClick={onOpenCommandPalette}
-              className="hidden cursor-pointer items-center gap-1 rounded-md border bg-muted/40 px-2 py-1 font-mono text-[11px] text-muted-foreground transition-colors hover:bg-muted hover:text-foreground sm:inline-flex"
+              className="hidden cursor-pointer items-center gap-1 rounded-md border bg-muted/40 px-2 py-1 font-sans text-[11px] font-semibold text-muted-foreground shadow-2xs transition-colors hover:border-primary/35 hover:bg-muted hover:text-foreground sm:inline-flex"
               title="Open Command Palette (Ctrl+K / Cmd+K)"
             >
               <CommandIcon className="h-3 w-3" />
-              <span>K</span>
+              <span>⌘K</span>
             </button>
           )}
         </div>
       </header>
 
-      <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6">
+      <div className="workspace-scroll min-h-0 flex-1 overflow-y-auto px-5 py-6">
         <div className="mx-auto max-w-3xl space-y-5">
           {isLoadingMessages ? (
             <ChatSkeleton />
           ) : messages.length === 0 && !isStreaming ? (
             <motion.div
-              initial={{ opacity: 0, y: 10 }}
+              initial={reduceMotion ? { opacity: 0 } : { opacity: 0, y: 10 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.22 }}
               className="mx-auto flex min-h-[calc(100dvh-13rem)] w-full max-w-4xl flex-col justify-center py-6"
             >
               <div className="w-full space-y-6">
-                <div className="space-y-2 border-b border-border/80 pb-5">
-                  <p className="font-mono text-[11px] font-medium uppercase tracking-[0.16em] text-muted-foreground">
+                <div className="relative space-y-2 overflow-hidden border-b border-border/80 bg-gradient-to-b from-primary/[0.04] to-transparent pb-5">
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute -top-28 -right-16 h-72 w-72 rounded-full"
+                    style={{
+                      background:
+                        "radial-gradient(circle, var(--aura-color), transparent 65%)",
+                    }}
+                  />
+                  <p className="relative font-sans text-xs font-semibold text-primary">
                     SEC Form 10-K · Hybrid pgvector + FTS (RRF)
                   </p>
-                  <h2 className="font-sans text-[28px] font-extrabold tracking-[-0.03em] text-foreground sm:text-[34px] sm:leading-[1.12]">
-                    10-K Filing Research &amp; Citation Workbench
+                  <h2 className="relative font-heading text-[28px] font-extrabold tracking-[-0.03em] text-foreground sm:text-[34px] sm:leading-[1.12]">
+                    10-K Filing Research &amp;{" "}
+                    <span className="text-gradient-accent">Citation Workbench</span>
                   </h2>
-                  <p className="max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground">
+                  <p className="relative max-w-2xl text-[13.5px] leading-relaxed text-muted-foreground">
                     Answers are grounded in indexed filing passages with inline
                     citations and fail-closed refusal when source evidence is
                     insufficient.
@@ -373,9 +383,9 @@ export function ChatPane({
                       key={item.section}
                       type="button"
                       onClick={() => onSendPrompt(item.prompt)}
-                      className="group flex cursor-pointer flex-col justify-between gap-1.5 rounded-xl border border-border/90 bg-card p-4 text-left transition-all hover:border-foreground/30 hover:bg-muted/35"
+                      className="group flex cursor-pointer flex-col justify-between gap-1.5 rounded-xl border border-border bg-gradient-to-b from-card to-primary/[0.03] p-4 text-left shadow-2xs transition-all duration-200 motion-safe:hover:-translate-y-0.5 hover:border-primary/40 hover:bg-primary/[0.03] hover:shadow-md"
                     >
-                      <span className="font-mono text-[10.5px] font-semibold uppercase tracking-[0.14em] text-primary">
+                      <span className="font-sans text-xs font-semibold text-primary">
                         {item.section}
                       </span>
                       <span className="font-sans text-[15px] font-bold tracking-[-0.015em] text-foreground group-hover:text-primary">
@@ -411,11 +421,11 @@ export function ChatPane({
                     )}
                   >
                     {msg.role === "user" ? (
-                      <div className="max-w-[78%] rounded-2xl rounded-tr-sm bg-primary px-4 py-2.5 text-sm text-primary-foreground shadow-2xs">
+                      <div className="max-w-[78%] rounded-2xl rounded-tr-sm bg-primary px-4 py-2.5 text-[15px] leading-relaxed text-primary-foreground shadow-2xs">
                         {msg.content}
                       </div>
                     ) : (
-                      <div className="w-full space-y-2.5 rounded-xl border bg-card p-4 shadow-2xs">
+                      <div className="w-full space-y-3 rounded-xl border bg-gradient-to-b from-card to-primary/[0.02] p-4 shadow-2xs sm:p-5">
                         {msg.insufficientEvidence && (
                           <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">
                             <AlertTriangle className="h-4 w-4 shrink-0" />
@@ -434,7 +444,7 @@ export function ChatPane({
 
                         {msg.citations && msg.citations.length > 0 && (
                           <div className="flex flex-wrap items-center gap-1.5 border-t pt-2.5">
-                            <span className="mr-1 text-[11px] font-medium text-muted-foreground">
+                            <span className="mr-1 font-sans text-xs font-semibold text-muted-foreground">
                               Cited Passages:
                             </span>
                             {msg.citations.map((c) => {
@@ -474,7 +484,7 @@ export function ChatPane({
             <motion.div
               initial={{ opacity: 0, y: 6 }}
               animate={{ opacity: 1, y: 0 }}
-              className="flex items-center gap-2.5 rounded-lg border bg-muted/40 px-3.5 py-2.5 text-xs text-muted-foreground"
+              className="flex items-center gap-2.5 rounded-lg border bg-muted/40 px-3.5 py-2.5 font-sans text-[13px] text-muted-foreground"
             >
               <Loader2 className="h-3.5 w-3.5 animate-spin text-primary" />
               <span>{statusLabel || "Retrieving hybrid chunks..."}</span>
@@ -485,10 +495,10 @@ export function ChatPane({
         </div>
       </div>
 
-      <div className="shrink-0 border-t bg-background p-4">
+      <div className="shrink-0 border-t bg-gradient-to-b from-background to-muted/20 p-4 shadow-2xs">
         <form
           onSubmit={handleSubmit}
-          className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border bg-muted/20 p-2 transition-colors focus-within:border-primary"
+          className="mx-auto flex max-w-3xl items-end gap-2 rounded-xl border border-border bg-card p-2 shadow-sm transition-all focus-within:border-primary/60 focus-within:ring-2 focus-within:ring-primary/20"
         >
           <textarea
             ref={textareaRef}
@@ -508,7 +518,8 @@ export function ChatPane({
             type="submit"
             size="icon"
             disabled={!input.trim() || isStreaming}
-            className="h-8 w-8 shrink-0 cursor-pointer rounded-lg"
+            aria-label="Send prompt"
+            className="h-8 w-8 shrink-0 cursor-pointer rounded-lg shadow-2xs transition-transform motion-safe:hover:scale-105 motion-safe:active:scale-95 disabled:motion-safe:hover:scale-100"
           >
             <ArrowUp className="h-4 w-4" />
           </Button>
