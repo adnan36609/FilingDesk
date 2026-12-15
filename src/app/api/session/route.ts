@@ -1,10 +1,12 @@
 import { NextRequest, NextResponse } from "next/server";
+import { clientIp, rateLimitResponse, writeRateLimiter } from "@/lib/rateLimit";
 import {
   attachSessionCookie,
   getOrCreateDemoUser,
   getSessionUser,
   switchToAnalystProfile,
 } from "@/lib/session";
+import { SessionRequestSchema, formatValidationError } from "@/lib/validation";
 
 export const dynamic = "force-dynamic";
 
@@ -24,26 +26,41 @@ export async function GET(req: NextRequest) {
 
 export async function POST(req: NextRequest) {
   try {
-    const body = (await req.json().catch(() => ({}))) as {
-      mode?: "demo" | "analyst";
-      name?: string;
-      email?: string;
-      role?: string;
-    };
+    const ip = clientIp(req);
+    const limit = writeRateLimiter.check(ip);
+    if (!limit.allowed) {
+      return rateLimitResponse(limit);
+    }
+
+    let body: unknown;
+    try {
+      body = await req.json();
+    } catch {
+      return NextResponse.json(
+        { error: "Invalid request body" },
+        { status: 400 }
+      );
+    }
+
+    const result = SessionRequestSchema.safeParse(body);
+    if (!result.success) {
+      return NextResponse.json(
+        formatValidationError(result.error),
+        { status: 400 }
+      );
+    }
+
+    const { mode, name, email, role } = result.data;
 
     let user;
-    if (body.mode === "analyst") {
-      if (!body.name?.trim()) {
+    if (mode === "analyst") {
+      if (!name) {
         return NextResponse.json(
           { error: "Analyst name is required" },
           { status: 400 }
         );
       }
-      user = await switchToAnalystProfile({
-        name: body.name,
-        email: body.email,
-        role: body.role,
-      });
+      user = await switchToAnalystProfile({ name, email: email ?? undefined, role });
     } else {
       user = await getOrCreateDemoUser();
     }
