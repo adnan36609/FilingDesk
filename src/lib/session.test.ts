@@ -106,6 +106,16 @@ describe("session cookie signing", () => {
         expect(verifySessionValue("no.dot.here.extra")).toBeNull();
     });
 
+    it("rejects a different-length signature without throwing", () => {
+        const signed = signSessionValue(EXISTING_USER.id);
+        const shortSig = signed.slice(0, signed.lastIndexOf("."));
+        const longSig = `${signed}extra`;
+        expect(verifySessionValue(shortSig)).toBeNull();
+        expect(verifySessionValue(longSig)).toBeNull();
+        expect(() => verifySessionValue(shortSig)).not.toThrow();
+        expect(() => verifySessionValue(longSig)).not.toThrow();
+    });
+
     it("fails closed in production when SESSION_SECRET is unset", () => {
         vi.stubEnv("SESSION_SECRET", undefined);
         vi.stubEnv("NODE_ENV", "production");
