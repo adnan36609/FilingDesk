@@ -1,658 +1,279 @@
-"use client";
-
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight } from "lucide-react";
+import { LandingPreview } from "@/components/landing-preview";
 import {
-  SidebarPane,
-  type ChatThreadItem,
-  type FilingDocumentItem,
-} from "@/components/sidebar-pane";
-import { ChatPane, type WorkstationMessage } from "@/components/chat-pane";
-import { SourceDrawer } from "@/components/source-drawer";
-import { CommandPalette } from "@/components/command-palette";
-import type {
-  CitationSnapshot,
-  RetrievalTraceSnapshot,
-  StreamEvent,
-} from "@/types/rag";
+  CorpusStats,
+  LatencyBreakdownChart,
+  RetrievalComparisonChart,
+} from "@/components/retrieval-charts";
+import { ThemeToggle } from "@/components/theme-toggle";
+import { BackToTop } from "@/components/back-to-top";
+import { PointerAura } from "@/components/pointer-aura";
 
-function dedupeMessages(items: WorkstationMessage[]): WorkstationMessage[] {
-  const seen = new Set<string>();
-  const result: WorkstationMessage[] = [];
-  for (const item of items) {
-    if (!item?.id || seen.has(item.id)) continue;
-    seen.add(item.id);
-    result.push(item);
-  }
-  return result;
-}
+const GITHUB_URL = "https://github.com/adnan36609/FilingDesk";
 
-export default function FilingDeskWorkstationPage() {
-  const [userId, setUserId] = useState<string | null>(null);
-  const [userName, setUserName] = useState("Demo Analyst");
-  const [userRole, setUserRole] = useState("Senior Equity Analyst");
-  const [isDemoActive, setIsDemoActive] = useState(true);
+/** Measured via scripts/eval.ts (hybrid mode) over the live 131-chunk corpus. */
+const KPI_STRIP = [
+  { label: "Recall@5", value: "100%" },
+  { label: "MRR", value: "1.0000" },
+  { label: "Mean retrieval", value: "1,288 ms" },
+  { label: "Indexed chunks", value: "131" },
+];
 
-  const [chats, setChats] = useState<ChatThreadItem[]>([]);
-  const [activeChatId, setActiveChatId] = useState<string | null>(null);
-  const [messages, setMessages] = useState<WorkstationMessage[]>([]);
-  const [documents, setDocuments] = useState<FilingDocumentItem[]>([]);
+const PIPELINE_STAGES = [
+  {
+    index: "01",
+    title: "Section & Markdown Table Chunking",
+    body: "Filings split on SEC Item boundaries (Items 1, 1A, 7, 8). Markdown tables are preserved intact; oversized tables are cut into sub-tables with header and separator rows repeated. Every chunk carries a [TICKER | FY | Item] prefix.",
+    spec: "chunker.ts · target 1,800 chars · 220 overlap · tables ≤ 3,200 chars",
+  },
+  {
+    index: "02",
+    title: "Hybrid pgvector + FTS with RRF (k = 60)",
+    body: "Queries embed to 768-d vectors (gemini-embedding-001) matched against pgvector HNSW cosine similarity, fused in one SQL query with PostgreSQL tsvector/GIN full-text via Reciprocal Rank Fusion. Previous/next neighbor chunks are appended for context.",
+    spec: "retrieval.ts · pgvector HNSW cosine · tsvector GIN · RRF k = 60",
+  },
+  {
+    index: "03",
+    title: "Inline Citation Stripping & Fail-Closed Refusal",
+    body: "Every factual claim cites its passage inline as [1]..[N]. Out-of-range markers are stripped mid-stream, and the validator refuses deterministically when evidence is insufficient. The source drawer exposes passage, neighbors, ranks, and latency.",
+    spec: "citations.ts · NDJSON stream · source drawer",
+  },
+];
 
-  const [isLoadingWorkspace, setIsLoadingWorkspace] = useState(true);
-  const [isLoadingMessages, setIsLoadingMessages] = useState(false);
+const PROVENANCE_ROWS = [
+  { label: "Repository", value: "adnan36609 / FilingDesk", href: GITHUB_URL },
+  { label: "Frontend", value: "Next.js 16 · React 19 · TypeScript (strict)" },
+  { label: "Data layer", value: "Neon Postgres · pgvector HNSW (768-d) · tsvector GIN" },
+  { label: "AI", value: "Gemini API — embedding + generation" },
+  { label: "ORM", value: "Drizzle ORM · custom vector / tsvector types" },
+  { label: "Evaluation", value: "25-question harness · Recall@5 · MRR · refusal accuracy" },
+  { label: "CI", value: "GitHub Actions — typecheck · lint · test (29) · build" },
+];
 
-  const [selectedTicker, setSelectedTicker] = useState<string | null>(null);
-  const [selectedYear, setSelectedYear] = useState<number | null>(null);
-
-  const [isStreaming, setIsStreaming] = useState(false);
-  const [statusLabel, setStatusLabel] = useState<string | null>(null);
-
-  const [activeCitation, setActiveCitation] = useState<CitationSnapshot | null>(null);
-  const [activeTrace, setActiveTrace] = useState<RetrievalTraceSnapshot | null>(null);
-
-  // Resizable pane widths + Command Palette + Dark/Light Theme
-  const [sidebarWidth, setSidebarWidth] = useState(288);
-  const [drawerWidth, setDrawerWidth] = useState(384);
-  const [commandOpen, setCommandOpen] = useState(false);
-  const [isDark, setIsDark] = useState<boolean>(() => {
-    if (typeof window === "undefined") return false;
-    const savedTheme = window.localStorage.getItem("filingdesk-theme");
-    if (savedTheme === "dark") return true;
-    if (savedTheme === "light") return false;
-    return window.matchMedia("(prefers-color-scheme: dark)").matches;
-  });
-  const messageFetchSeqRef = useRef(0);
-  const activeAbortRef = useRef<AbortController | null>(null);
-
-  useEffect(() => {
-    document.documentElement.classList.toggle("dark", isDark);
-  }, [isDark]);
-
-  const handleToggleTheme = useCallback(() => {
-    setIsDark((prev) => {
-      const next = !prev;
-      window.localStorage.setItem("filingdesk-theme", next ? "dark" : "light");
-      return next;
-    });
-  }, []);
-
-  const startResizeSidebar = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault();
-      const startX = e.clientX;
-      const startW = sidebarWidth;
-      const onMove = (ev: MouseEvent) => {
-        const next = Math.min(420, Math.max(230, startW + (ev.clientX - startX)));
-        setSidebarWidth(next);
-      };
-      const onUp = () => {
-        window.removeEventListener("mousemove", onMove);
-        window.removeEventListener("mouseup", onUp);
-      };
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("mouseup", onUp);
-    },
-    [sidebarWidth]
-  );
-
-  const startResizeDrawer = useCallback(
-    (e: React.MouseEvent) => {
-      e.preventDefault();
-      const startX = e.clientX;
-      const startW = drawerWidth;
-      const onMove = (ev: MouseEvent) => {
-        const next = Math.min(560, Math.max(320, startW - (ev.clientX - startX)));
-        setDrawerWidth(next);
-      };
-      const onUp = () => {
-        window.removeEventListener("mousemove", onMove);
-        window.removeEventListener("mouseup", onUp);
-      };
-      window.addEventListener("mousemove", onMove);
-      window.addEventListener("mouseup", onUp);
-    },
-    [drawerWidth]
-  );
-
-  const syncTraceFromMessages = useCallback((list: WorkstationMessage[]) => {
-    const lastAssistant = [...list]
-      .reverse()
-      .find((m) => m.role === "assistant" && m.retrievalTrace);
-    if (lastAssistant?.retrievalTrace) {
-      setActiveTrace(lastAssistant.retrievalTrace);
-    } else {
-      setActiveTrace(null);
-    }
-  }, []);
-
-  const loadMessagesForChat = useCallback(
-    async (chatId: string, showSkeleton = false) => {
-      const seq = ++messageFetchSeqRef.current;
-      if (showSkeleton) setIsLoadingMessages(true);
-      try {
-        const res = await fetch(
-          `/api/chats?chatId=${encodeURIComponent(chatId)}`,
-          { cache: "no-store" }
-        );
-        if (!res.ok) return;
-        const data = await res.json();
-        if (seq !== messageFetchSeqRef.current) return;
-
-        const nextMessages = dedupeMessages(data.messages ?? []);
-        setMessages(nextMessages);
-        syncTraceFromMessages(nextMessages);
-      } catch {
-        // Ignore transient network errors on background sync
-      } finally {
-        if (seq === messageFetchSeqRef.current) {
-          setIsLoadingMessages(false);
-        }
-      }
-    },
-    [syncTraceFromMessages]
-  );
-
-  const refreshWorkspaceData = useCallback(async () => {
-    const seq = ++messageFetchSeqRef.current;
-    setIsLoadingWorkspace(true);
-    try {
-      const [chatsRes, docsRes] = await Promise.all([
-        fetch("/api/chats", { cache: "no-store" }),
-        fetch("/api/documents", { cache: "no-store" }),
-      ]);
-
-      if (seq !== messageFetchSeqRef.current) return;
-
-      let loadedChats: ChatThreadItem[] = [];
-      if (chatsRes.ok) {
-        const chatData = await chatsRes.json();
-        if (chatData.user) {
-          setUserId(chatData.user.id);
-          setUserName(chatData.user.name);
-          setUserRole(chatData.user.role);
-          setIsDemoActive(Boolean(chatData.user.isDemo));
-        }
-        loadedChats = chatData.chats ?? [];
-        setChats(loadedChats);
-      }
-
-      if (docsRes.ok) {
-        const docData = await docsRes.json();
-        setDocuments(docData.documents ?? []);
-      }
-
-      if (loadedChats.length > 0) {
-        const firstId = loadedChats[0].id;
-        setActiveChatId(firstId);
-        await loadMessagesForChat(firstId, true);
-      } else {
-        setActiveChatId(null);
-        setMessages([]);
-        setActiveTrace(null);
-      }
-    } catch {
-      // Ignore transient refresh errors
-    } finally {
-      if (seq === messageFetchSeqRef.current) {
-        setIsLoadingWorkspace(false);
-      }
-    }
-  }, [loadMessagesForChat]);
-
-  useEffect(() => {
-    window.scrollTo(0, 0);
-
-    let cancelled = false;
-    const seq = ++messageFetchSeqRef.current;
-
-    async function initWorkspace() {
-      setIsLoadingWorkspace(true);
-      try {
-        const [chatsRes, docsRes] = await Promise.all([
-          fetch("/api/chats", { cache: "no-store" }),
-          fetch("/api/documents", { cache: "no-store" }),
-        ]);
-
-        if (cancelled || seq !== messageFetchSeqRef.current) return;
-
-        let loadedChats: ChatThreadItem[] = [];
-        if (chatsRes.ok) {
-          const chatData = await chatsRes.json();
-          if (cancelled || seq !== messageFetchSeqRef.current) return;
-          if (chatData.user) {
-            setUserId(chatData.user.id);
-            setUserName(chatData.user.name);
-            setUserRole(chatData.user.role);
-            setIsDemoActive(Boolean(chatData.user.isDemo));
-          }
-          loadedChats = chatData.chats ?? [];
-          setChats(loadedChats);
-        }
-
-        if (docsRes.ok) {
-          const docData = await docsRes.json();
-          if (cancelled || seq !== messageFetchSeqRef.current) return;
-          setDocuments(docData.documents ?? []);
-        }
-
-        setIsLoadingWorkspace(false);
-
-        if (loadedChats.length > 0) {
-          const firstId = loadedChats[0].id;
-          setActiveChatId(firstId);
-          setIsLoadingMessages(true);
-          const msgRes = await fetch(
-            `/api/chats?chatId=${encodeURIComponent(firstId)}`,
-            { cache: "no-store" }
-          );
-          if (cancelled || seq !== messageFetchSeqRef.current || !msgRes.ok) return;
-          const msgData = await msgRes.json();
-          if (cancelled || seq !== messageFetchSeqRef.current) return;
-
-          const nextMessages = dedupeMessages(msgData.messages ?? []);
-          setMessages(nextMessages);
-          syncTraceFromMessages(nextMessages);
-        } else {
-          setActiveChatId(null);
-          setMessages([]);
-          setActiveTrace(null);
-        }
-      } catch {
-        // Ignore transient initial load errors
-      } finally {
-        if (!cancelled && seq === messageFetchSeqRef.current) {
-          setIsLoadingWorkspace(false);
-          setIsLoadingMessages(false);
-        }
-      }
-    }
-
-    void initWorkspace();
-
-    return () => {
-      cancelled = true;
-      activeAbortRef.current?.abort();
-    };
-  }, [syncTraceFromMessages]);
-
-  const availableTickers = useMemo(() => {
-    const set = new Set(documents.map((d) => d.ticker.toUpperCase()));
-    return [...set].sort();
-  }, [documents]);
-
-  const availableYears = useMemo(() => {
-    const set = new Set(documents.map((d) => d.fiscalYear));
-    return [...set].sort((a, b) => b - a);
-  }, [documents]);
-
-  const handleActivateDemo = async () => {
-    await fetch("/api/session", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "demo" }),
-    });
-    setIsDemoActive(true);
-    setActiveCitation(null);
-    await refreshWorkspaceData();
-  };
-
-  const handleCreateChat = async () => {
-    if (isStreaming) return;
-    const res = await fetch("/api/chats", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        filterTicker: selectedTicker,
-        filterFiscalYear: selectedYear,
-      }),
-    });
-    if (!res.ok) return;
-    const data = await res.json();
-    const created: ChatThreadItem = data.chat;
-    messageFetchSeqRef.current += 1;
-    setChats((prev) => [created, ...prev.filter((c) => c.id !== created.id)]);
-    setActiveChatId(created.id);
-    setMessages([]);
-    setActiveCitation(null);
-    setActiveTrace(null);
-  };
-
-  const handleSelectChat = async (chatId: string) => {
-    if (isStreaming || chatId === activeChatId) return;
-    setActiveChatId(chatId);
-    setActiveCitation(null);
-    await loadMessagesForChat(chatId, true);
-  };
-
-  const handleDeleteChat = async (chatId: string) => {
-    if (isStreaming) return;
-    const res = await fetch(`/api/chats?chatId=${encodeURIComponent(chatId)}`, {
-      method: "DELETE",
-    });
-    if (!res.ok) return;
-
-    const remaining = chats.filter((c) => c.id !== chatId);
-    setChats(remaining);
-
-    if (activeChatId === chatId) {
-      const next = remaining[0] ?? null;
-      setActiveChatId(next ? next.id : null);
-      setMessages([]);
-      setActiveCitation(null);
-      setActiveTrace(null);
-      if (next) {
-        await loadMessagesForChat(next.id, true);
-      }
-    }
-  };
-
-  const handleExportChat = () => {
-    if (messages.length === 0) return;
-    const activeThread = chats.find((c) => c.id === activeChatId);
-    const title = activeThread?.title || "FilingDesk Analysis";
-    const lines = [`# ${title}`, ""];
-    for (const m of messages) {
-      lines.push(m.role === "user" ? `## Analyst Query` : `## FilingDesk Response`);
-      lines.push(m.content);
-      if (m.citations && m.citations.length > 0) {
-        lines.push("");
-        lines.push("**Sources:**");
-        for (const c of m.citations) {
-          lines.push(
-            `- [${c.citationNumber}] ${c.ticker} FY${c.fiscalYear} (${c.itemSection}, Chunk #${c.chunkIndex})`
-          );
-        }
-      }
-      lines.push("");
-    }
-    const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${title.toLowerCase().replace(/[^a-z0-9]+/g, "-") || "filingdesk-thread"}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
-  };
-
-  const handleSelectCitation = (citation: CitationSnapshot) => {
-    setActiveCitation(citation);
-    const parentMsg = [...messages]
-      .reverse()
-      .find((m) =>
-        m.citations?.some(
-          (c) =>
-            c.chunkId === citation.chunkId &&
-            c.citationNumber === citation.citationNumber
-        )
-      );
-    if (parentMsg?.retrievalTrace) {
-      setActiveTrace(parentMsg.retrievalTrace);
-    }
-  };
-
-  const handleSendPrompt = async (prompt: string) => {
-    const trimmed = prompt.trim();
-    if (!trimmed || isStreaming) return;
-
-    activeAbortRef.current?.abort();
-    const controller = new AbortController();
-    activeAbortRef.current = controller;
-
-    messageFetchSeqRef.current += 1;
-
-    const runId = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-    const tempUserId = `temp-user-${runId}`;
-    const tempAssistantId = `temp-assistant-${runId}`;
-
-    setMessages((prev) =>
-      dedupeMessages([
-        ...prev,
-        { id: tempUserId, role: "user", content: trimmed },
-        {
-          id: tempAssistantId,
-          role: "assistant",
-          content: "",
-          insufficientEvidence: false,
-          citations: [],
-          retrievalTrace: null,
-        },
-      ])
-    );
-
-    setIsStreaming(true);
-    setStatusLabel("Retrieving hybrid chunks...");
-    setActiveCitation(null);
-
-    let latestCitations: CitationSnapshot[] = [];
-    let latestTrace: RetrievalTraceSnapshot | null = null;
-    let accumulatedText = "";
-    let isRefusal = false;
-    let resolvedChatId = activeChatId;
-
-    try {
-      const response = await fetch("/api/chat", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        signal: controller.signal,
-        body: JSON.stringify({
-          chatId: activeChatId,
-          userId,
-          query: trimmed,
-          ticker: selectedTicker,
-          fiscalYear: selectedYear,
-        }),
-      });
-
-      if (!response.ok || !response.body) {
-        throw new Error(`Chat request failed (${response.status})`);
-      }
-
-      const reader = response.body.getReader();
-      const decoder = new TextDecoder();
-      let buffer = "";
-
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split("\n");
-        buffer = lines.pop() ?? "";
-
-        for (const line of lines) {
-          if (!line.trim()) continue;
-          const event = JSON.parse(line) as StreamEvent;
-
-          if (event.type === "status" && event.message) {
-            setStatusLabel(event.message);
-          } else if (event.type === "citations") {
-            latestCitations = event.citations ?? [];
-            latestTrace = event.trace ?? null;
-            if (typeof event.insufficientEvidence === "boolean") {
-              isRefusal = event.insufficientEvidence;
-            }
-            if (latestTrace) setActiveTrace(latestTrace);
-
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === tempAssistantId
-                  ? {
-                    ...m,
-                    citations: latestCitations,
-                    retrievalTrace: latestTrace,
-                    insufficientEvidence: isRefusal,
-                  }
-                  : m
-              )
-            );
-          } else if (event.type === "token" && event.delta) {
-            accumulatedText += event.delta;
-            setMessages((prev) =>
-              prev.map((m) =>
-                m.id === tempAssistantId ? { ...m, content: accumulatedText } : m
-              )
-            );
-          } else if (event.type === "done") {
-            if (event.chatId) resolvedChatId = event.chatId;
-            if (typeof event.finalText === "string") {
-              accumulatedText = event.finalText;
-              setMessages((prev) =>
-                prev.map((m) =>
-                  m.id === tempAssistantId ? { ...m, content: accumulatedText } : m
-                )
-              );
-            }
-            if (event.citations) latestCitations = event.citations;
-            if (event.trace) latestTrace = event.trace;
-            if (typeof event.insufficientEvidence === "boolean") {
-              isRefusal = event.insufficientEvidence;
-            }
-          } else if (event.type === "error") {
-            throw new Error(event.message || "Streaming error");
-          }
-        }
-      }
-
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === tempAssistantId
-            ? {
-              ...m,
-              content: accumulatedText,
-              insufficientEvidence: isRefusal,
-              citations: latestCitations,
-              retrievalTrace: latestTrace,
-            }
-            : m
-        )
-      );
-
-      if (latestCitations.length > 0 && !isRefusal) {
-        setActiveCitation(latestCitations[0]);
-      }
-
-      if (resolvedChatId) {
-        setActiveChatId(resolvedChatId);
-        await loadMessagesForChat(resolvedChatId, false);
-      }
-
-      const chatsRes = await fetch("/api/chats", { cache: "no-store" });
-      if (chatsRes.ok) {
-        const chatData = await chatsRes.json();
-        setChats(chatData.chats ?? []);
-      }
-    } catch (err) {
-      if ((err as { name?: string })?.name === "AbortError") {
-        return;
-      }
-      const errMsg =
-        err instanceof Error ? err.message : "Failed to complete query";
-      setMessages((prev) =>
-        prev.map((m) =>
-          m.id === tempAssistantId
-            ? {
-              ...m,
-              content: `Error: ${errMsg}`,
-              insufficientEvidence: true,
-              citations: [],
-            }
-            : m
-        )
-      );
-    } finally {
-      if (activeAbortRef.current === controller) {
-        activeAbortRef.current = null;
-      }
-      setIsStreaming(false);
-      setStatusLabel(null);
-    }
-  };
-
+export default function LandingPage() {
   return (
-    <main className="flex h-dvh w-full max-w-full overflow-hidden bg-background text-foreground">
-      <SidebarPane
-        userName={userName}
-        userRole={userRole}
-        isDemoActive={isDemoActive}
-        onActivateDemo={handleActivateDemo}
-        chats={chats}
-        activeChatId={activeChatId}
-        onSelectChat={handleSelectChat}
-        onCreateChat={handleCreateChat}
-        onDeleteChat={handleDeleteChat}
-        documents={documents}
-        selectedTicker={selectedTicker}
-        onSelectTickerBadge={(ticker) =>
-          setSelectedTicker((prev) => (prev === ticker ? null : ticker))
-        }
-        isLoadingWorkspace={isLoadingWorkspace}
-        widthPx={sidebarWidth}
-      />
+    <div className="min-h-dvh bg-background font-sans text-foreground antialiased">
+      <PointerAura />
+      <div className="relative z-10">
+      {/* ── Navbar ─────────────────────────────────────────────────────── */}
+      <header className="sticky top-0 z-30 border-b bg-background/90 backdrop-blur-xs">
+        <div className="mx-auto flex h-16 w-full max-w-7xl items-center justify-between px-5 sm:px-8">
+          <Link href="/" className="group flex items-center gap-2.5" aria-label="FilingDesk home">
+            <span className="flex h-8 w-8 items-center justify-center rounded-md bg-primary font-mono text-xs font-bold text-primary-foreground transition-transform group-hover:scale-105">
+              FD
+            </span>
+            <span className="flex flex-col leading-tight">
+              <span className="font-heading text-base font-bold tracking-tight">FilingDesk</span>
+              <span className="text-[11px] text-muted-foreground">SEC 10-K Copilot</span>
+            </span>
+          </Link>
 
-      {/* Left Resize Handle */}
-      <div
-        role="separator"
-        aria-orientation="vertical"
-        aria-label="Resize sidebar"
-        onMouseDown={startResizeSidebar}
-        className="group relative hidden w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-primary/40 md:block"
-      >
-        <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border group-hover:bg-primary" />
+          <nav className="flex items-center gap-5" aria-label="Primary">
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-sm font-medium text-muted-foreground transition-colors hover:text-foreground"
+            >
+              GitHub
+              <ArrowUpRight className="h-3.5 w-3.5" />
+            </a>
+            <ThemeToggle />
+            <Link
+              href="/workspace"
+              className="inline-flex items-center gap-1.5 rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Open Workspace
+              <ArrowRight className="h-4 w-4" />
+            </Link>
+          </nav>
+        </div>
+      </header>
+
+      <main className="mx-auto w-full max-w-7xl px-5 sm:px-8">
+        {/* ── Screen 1 · Hero + live citation specimen ─────────────────── */}
+        <section className="grid min-h-[calc(100dvh-4rem)] items-center gap-12 border-b py-14 lg:grid-cols-2 lg:gap-16 lg:py-10">
+          <div>
+            <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
+              SEC Form 10-K · Grounded RAG
+            </p>
+            <h1 className="mt-5 text-balance font-heading text-[42px] font-extrabold leading-[1.02] tracking-[-0.03em] sm:text-6xl">
+              Query SEC Form 10-K filings. Get{" "}
+              <span className="text-gradient-accent">cited answers</span>, not guesses.
+            </h1>
+            <p className="mt-6 max-w-xl text-base leading-relaxed text-muted-foreground sm:text-lg">
+              FilingDesk embeds filings as 768-d <span className="font-mono text-[0.92em] text-foreground">pgvector</span> HNSW
+              vectors and PostgreSQL <span className="font-mono text-[0.92em] text-foreground">tsvector</span>/GIN full-text,
+              fuses both rankings with Reciprocal Rank Fusion (<span className="font-mono text-[0.92em] text-foreground">k = 60</span>),
+              and answers with inline source citations — refusing fail-closed when evidence is
+              insufficient.
+            </p>
+
+            <div className="mt-8">
+              <Link
+                href="/workspace"
+                className="inline-flex items-center gap-2 rounded-md bg-primary px-6 py-3.5 text-base font-semibold text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                Open Workspace
+                <ArrowRight className="h-5 w-5" />
+              </Link>
+            </div>
+
+            {/* KPI strip */}
+            <dl className="mt-10 grid grid-cols-2 gap-px overflow-hidden rounded-lg border bg-border sm:grid-cols-4">
+              {KPI_STRIP.map((kpi) => (
+                <div key={kpi.label} className="bg-card px-4 py-3 transition-colors hover:bg-muted/40">
+                  <dt className="font-mono text-[9px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                    {kpi.label}
+                  </dt>
+                  <dd className="mt-1 font-mono text-lg font-bold tabular-nums tracking-tight">
+                    {kpi.value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+            <p className="mt-3 font-mono text-[11px] text-muted-foreground">
+              25-question harness (scripts/eval.ts) · 20 answerable + 5 unanswerable ·
+              hybrid-mode means over the 131-chunk corpus
+            </p>
+          </div>
+
+          <LandingPreview />
+        </section>
+
+        {/* ── Screen 2 · Benchmarks, latency & corpus ──────────────────── */}
+        <section className="border-b py-16 sm:py-20">
+          <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-3">
+            <div>
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
+                Retrieval evaluation
+              </p>
+              <h2 className="mt-3 text-balance font-heading text-3xl font-bold tracking-[-0.02em] sm:text-4xl">
+                Benchmarks &amp; latency,{" "}
+                <span className="text-gradient-accent">measured</span>.
+              </h2>
+            </div>
+            <p className="max-w-md font-mono text-[11px] leading-relaxed text-muted-foreground">
+              Harness: scripts/eval.ts · 25 questions across factual, table lookup,
+              cross-section, and unanswerable categories · live 131-chunk corpus
+              (AAPL · MSFT · NVDA).
+            </p>
+          </div>
+
+          <div className="mt-10 grid gap-6 lg:grid-cols-12">
+            <div className="lg:col-span-7">
+              <RetrievalComparisonChart />
+            </div>
+            <div className="lg:col-span-5">
+              <LatencyBreakdownChart />
+            </div>
+            <div className="lg:col-span-12">
+              <CorpusStats />
+            </div>
+          </div>
+        </section>
+
+        {/* ── Screen 3 · Pipeline spec + builder provenance ────────────── */}
+        <section className="py-16 sm:py-20">
+          <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
+            <div>
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
+                Grounding architecture
+              </p>
+              <h2 className="mt-3 text-balance font-heading text-3xl font-bold tracking-[-0.02em]">
+                Three stages to a{" "}
+                <span className="text-gradient-accent">verifiable</span> answer
+              </h2>
+
+              <ol className="mt-8 divide-y border-y">
+                {PIPELINE_STAGES.map((stage) => (
+                  <li key={stage.index} className="-mx-3 flex gap-5 rounded-lg px-3 py-5 transition-colors hover:bg-muted/30">
+                    <span className="font-mono text-sm font-bold tabular-nums text-primary">
+                      {stage.index}
+                    </span>
+                    <div>
+                      <h3 className="font-heading text-base font-bold tracking-tight">
+                        {stage.title}
+                      </h3>
+                      <p className="mt-1.5 text-sm leading-relaxed text-muted-foreground">
+                        {stage.body}
+                      </p>
+                      <p className="mt-2 font-mono text-[11px] text-muted-foreground">{stage.spec}</p>
+                    </div>
+                  </li>
+                ))}
+              </ol>
+            </div>
+
+            <div>
+              <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
+                Builder provenance
+              </p>
+              <h2 className="mt-3 font-heading text-3xl font-bold tracking-tight">
+                Built as an engineering artifact
+              </h2>
+
+              <dl className="mt-8 divide-y rounded-xl border bg-card">
+                {PROVENANCE_ROWS.map((row) => (
+                  <div key={row.label} className="flex items-baseline justify-between gap-6 px-5 py-3.5 transition-colors hover:bg-muted/30">
+                    <dt className="shrink-0 font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+                      {row.label}
+                    </dt>
+                    <dd className="text-right text-sm font-medium">
+                      {row.href ? (
+                        <a
+                          href={row.href}
+                          target="_blank"
+                          rel="noreferrer"
+                          className="inline-flex items-center gap-1 font-mono text-[13px] font-semibold text-primary hover:underline"
+                        >
+                          {row.value}
+                          <ArrowUpRight className="h-3.5 w-3.5" />
+                        </a>
+                      ) : (
+                        <span className="font-mono text-[13px]">{row.value}</span>
+                      )}
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+
+              <p className="mt-4 font-mono text-[11px] leading-relaxed text-muted-foreground">
+                TypeScript strict · Drizzle ORM · chunker / retrieval / citation unit tests ·
+                mocked retrieval integration tests — CI green on every push.
+              </p>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      {/* ── Footer ─────────────────────────────────────────────────────── */}
+      <footer className="border-t">
+        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-5 sm:px-8">
+          <p className="font-mono text-xs text-muted-foreground">
+            <span className="font-bold text-foreground">FilingDesk</span> — SEC 10-K Copilot ·
+            pgvector + FTS · RRF k = 60
+          </p>
+          <nav className="flex items-center gap-5 font-mono text-xs font-medium" aria-label="Footer">
+            <a
+              href={GITHUB_URL}
+              target="_blank"
+              rel="noreferrer"
+              className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
+            >
+              GitHub
+              <ArrowUpRight className="h-3 w-3" />
+            </a>
+            <Link href="/workspace" className="text-primary transition-colors hover:text-primary/80">
+              Workspace →
+            </Link>
+          </nav>
+        </div>
+      </footer>
       </div>
 
-      <ChatPane
-        messages={messages}
-        isLoadingMessages={isLoadingMessages}
-        isStreaming={isStreaming}
-        statusLabel={statusLabel}
-        availableTickers={availableTickers}
-        availableYears={availableYears}
-        selectedTicker={selectedTicker}
-        selectedYear={selectedYear}
-        onChangeTicker={setSelectedTicker}
-        onChangeYear={setSelectedYear}
-        onSendPrompt={handleSendPrompt}
-        activeCitation={activeCitation}
-        onSelectCitation={handleSelectCitation}
-        isDark={isDark}
-        onToggleTheme={handleToggleTheme}
-        onOpenCommandPalette={() => setCommandOpen(true)}
-      />
-
-      {/* Right Resize Handle (when SourceDrawer is open) */}
-      {activeCitation && (
-        <div
-          role="separator"
-          aria-orientation="vertical"
-          aria-label="Resize source drawer"
-          onMouseDown={startResizeDrawer}
-          className="group relative hidden w-1 shrink-0 cursor-col-resize bg-transparent transition-colors hover:bg-primary/40 lg:block"
-        >
-          <div className="absolute inset-y-0 left-1/2 w-px -translate-x-1/2 bg-border group-hover:bg-primary" />
-        </div>
-      )}
-
-      <SourceDrawer
-        citation={activeCitation}
-        trace={activeTrace}
-        onClose={() => setActiveCitation(null)}
-        widthPx={drawerWidth}
-      />
-
-      <CommandPalette
-        open={commandOpen}
-        onOpenChange={setCommandOpen}
-        availableTickers={availableTickers}
-        availableYears={availableYears}
-        selectedTicker={selectedTicker}
-        selectedYear={selectedYear}
-        onSelectTicker={setSelectedTicker}
-        onSelectYear={setSelectedYear}
-        onCreateChat={handleCreateChat}
-        onExportChat={handleExportChat}
-        canExport={messages.length > 0}
-        isDark={isDark}
-        onToggleTheme={handleToggleTheme}
-      />
-    </main>
+      <BackToTop />
+    </div>
   );
 }
