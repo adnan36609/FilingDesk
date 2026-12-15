@@ -9,6 +9,7 @@ import {
 import { ThemeToggle } from "@/components/theme-toggle";
 import { BackToTop } from "@/components/back-to-top";
 import { PointerAura } from "@/components/pointer-aura";
+import { ScrollReveal } from "@/components/scroll-reveal";
 
 const GITHUB_URL = "https://github.com/adnan36609/FilingDesk";
 
@@ -25,19 +26,19 @@ const PIPELINE_STAGES = [
     index: "01",
     title: "Section & Markdown Table Chunking",
     body: "Filings split on SEC Item boundaries (Items 1, 1A, 7, 8). Markdown tables are preserved intact; oversized tables are cut into sub-tables with header and separator rows repeated. Every chunk carries a [TICKER | FY | Item] prefix.",
-    spec: "chunker.ts · target 1,800 chars · 220 overlap · tables ≤ 3,200 chars",
+    spec: "1,800-char targets · 220-char overlap · tables up to 3,200 chars",
   },
   {
     index: "02",
     title: "Hybrid pgvector + FTS with RRF (k = 60)",
     body: "Queries embed to 768-d vectors (gemini-embedding-001) matched against pgvector HNSW cosine similarity, fused in one SQL query with PostgreSQL tsvector/GIN full-text via Reciprocal Rank Fusion. Previous/next neighbor chunks are appended for context.",
-    spec: "retrieval.ts · pgvector HNSW cosine · tsvector GIN · RRF k = 60",
+    spec: "pgvector HNSW cosine · tsvector GIN · RRF k = 60",
   },
   {
     index: "03",
     title: "Inline Citation Stripping & Fail-Closed Refusal",
     body: "Every factual claim cites its passage inline as [1]..[N]. Out-of-range markers are stripped mid-stream, and the validator refuses deterministically when evidence is insufficient. The source drawer exposes passage, neighbors, ranks, and latency.",
-    spec: "citations.ts · NDJSON stream · source drawer",
+    spec: "NDJSON streaming · source drawer inspection",
   },
 ];
 
@@ -149,39 +150,37 @@ export default function LandingPage() {
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
                 Retrieval evaluation
               </p>
-              <h2 className="mt-3 text-balance font-heading text-3xl font-bold tracking-[-0.02em] sm:text-4xl">
+              <h2 className="mt-3 text-balance font-heading text-3xl font-bold tracking-[-0.03em] sm:text-4xl">
                 Benchmarks &amp; latency,{" "}
                 <span className="text-gradient-accent">measured</span>.
               </h2>
             </div>
-            <p className="max-w-md font-mono text-[11px] leading-relaxed text-muted-foreground">
-              Harness: scripts/eval.ts · 25 questions across factual, table lookup,
-              cross-section, and unanswerable categories · live 131-chunk corpus
-              (AAPL · MSFT · NVDA).
-            </p>
+            <span className="inline-flex items-center gap-1.5 rounded-full border bg-muted/40 px-3 py-1.5 font-mono text-[11px] font-medium whitespace-nowrap text-muted-foreground">
+              25-query eval · 131 chunks (AAPL, MSFT, NVDA)
+            </span>
           </div>
 
           <div className="mt-10 grid gap-6 lg:grid-cols-12">
-            <div className="lg:col-span-7">
+            <ScrollReveal className="lg:col-span-7">
               <RetrievalComparisonChart />
-            </div>
-            <div className="lg:col-span-5">
+            </ScrollReveal>
+            <ScrollReveal className="lg:col-span-5" delay={0.08}>
               <LatencyBreakdownChart />
-            </div>
-            <div className="lg:col-span-12">
+            </ScrollReveal>
+            <ScrollReveal className="lg:col-span-12" delay={0.12}>
               <CorpusStats />
-            </div>
+            </ScrollReveal>
           </div>
         </section>
 
         {/* ── Screen 3 · Pipeline spec + builder provenance ────────────── */}
         <section className="py-16 sm:py-20">
           <div className="grid gap-12 lg:grid-cols-2 lg:gap-16">
-            <div>
+            <ScrollReveal>
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
                 Grounding architecture
               </p>
-              <h2 className="mt-3 text-balance font-heading text-3xl font-bold tracking-[-0.02em]">
+              <h2 className="mt-3 text-balance font-heading text-3xl font-bold tracking-[-0.03em]">
                 Three stages to a{" "}
                 <span className="text-gradient-accent">verifiable</span> answer
               </h2>
@@ -204,13 +203,13 @@ export default function LandingPage() {
                   </li>
                 ))}
               </ol>
-            </div>
+            </ScrollReveal>
 
-            <div>
+            <ScrollReveal delay={0.1}>
               <p className="font-mono text-[11px] font-semibold uppercase tracking-[0.22em] text-primary">
                 Builder provenance
               </p>
-              <h2 className="mt-3 font-heading text-3xl font-bold tracking-tight">
+              <h2 className="mt-3 font-heading text-3xl font-bold tracking-[-0.03em]">
                 Built as an engineering artifact
               </h2>
 
@@ -226,49 +225,57 @@ export default function LandingPage() {
                           href={row.href}
                           target="_blank"
                           rel="noreferrer"
-                          className="inline-flex items-center gap-1 font-mono text-[13px] font-semibold text-primary hover:underline"
+                          className="inline-flex items-center gap-1 font-sans text-[13px] font-semibold text-primary hover:underline"
                         >
                           {row.value}
                           <ArrowUpRight className="h-3.5 w-3.5" />
                         </a>
                       ) : (
-                        <span className="font-mono text-[13px]">{row.value}</span>
+                        <span className="font-sans text-[13px] font-medium text-foreground">{row.value}</span>
                       )}
                     </dd>
                   </div>
                 ))}
               </dl>
 
-              <p className="mt-4 font-mono text-[11px] leading-relaxed text-muted-foreground">
-                TypeScript strict · Drizzle ORM · chunker / retrieval / citation unit tests ·
-                mocked retrieval integration tests — CI green on every push.
+              <p className="mt-4 text-xs leading-relaxed text-muted-foreground">
+                TypeScript strict · Drizzle ORM · unit and mocked integration tests —
+                CI green on every push.
               </p>
-            </div>
+            </ScrollReveal>
           </div>
         </section>
       </main>
 
       {/* ── Footer ─────────────────────────────────────────────────────── */}
       <footer className="border-t">
-        <div className="mx-auto flex w-full max-w-7xl flex-wrap items-center justify-between gap-x-6 gap-y-2 px-5 py-5 sm:px-8">
-          <p className="font-mono text-xs text-muted-foreground">
-            <span className="font-bold text-foreground">FilingDesk</span> — SEC 10-K Copilot ·
-            pgvector + FTS · RRF k = 60
-          </p>
-          <nav className="flex items-center gap-5 font-mono text-xs font-medium" aria-label="Footer">
-            <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
-            >
-              GitHub
-              <ArrowUpRight className="h-3 w-3" />
-            </a>
-            <Link href="/workspace" className="text-primary transition-colors hover:text-primary/80">
-              Workspace →
-            </Link>
-          </nav>
+        <div className="mx-auto flex w-full max-w-7xl flex-col gap-8 px-5 py-10 sm:px-8 md:flex-row md:items-start md:justify-between">
+          <div className="max-w-sm">
+            <p className="font-heading text-lg font-bold tracking-[-0.02em]">FilingDesk</p>
+            <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
+              Grounded SEC Form 10-K research terminal powered by hybrid pgvector +
+              PostgreSQL FTS.
+            </p>
+            <p className="mt-3 font-mono text-[11px] text-muted-foreground">© 2026 FilingDesk</p>
+          </div>
+          <div className="flex flex-col items-start gap-4 md:items-end">
+            <nav className="flex items-center gap-6 text-sm font-medium" aria-label="Footer">
+              <Link href="/workspace" className="text-primary transition-colors hover:text-primary/80">
+                Open Workspace →
+              </Link>
+              <a
+                href={GITHUB_URL}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 text-muted-foreground transition-colors hover:text-foreground"
+              >
+                GitHub ↗
+              </a>
+            </nav>
+            <p className="font-mono text-[11px] text-muted-foreground">
+              Corpus: 131 chunks · RRF k=60
+            </p>
+          </div>
         </div>
       </footer>
       </div>
