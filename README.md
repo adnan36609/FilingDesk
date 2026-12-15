@@ -24,6 +24,8 @@ FilingDesk includes an evaluation harness (`scripts/eval.ts`) across factual, ta
 | **Avg. Retrieval Latency** | `~839 ms` |
 | **Grounding Policy** | Fail-closed citations + low-score/unanswerable refusal |
 
+These are **retrieval-level** results measured on the seeded demo filings (AAPL/NVDA/MSFT FY2025) — they validate that the right chunks surface, not end-to-end LLM answer correctness. Re-run with `npx tsx scripts/eval.ts` whenever the indexed corpus changes; figures vary with the corpus and embedding model.
+
 ---
 
 ## Tech Stack
@@ -60,7 +62,9 @@ filingdesk/
 │   │   ├── citations.ts       # Fail-closed citation validator
 │   │   ├── gemini.ts          # Gemini client & model constants
 │   │   ├── retrieval.ts       # Hybrid pgvector + FTS + RRF retrieval
-│   │   └── session.ts         # Cookie-backed session & analyst resolution
+│   │   ├── rateLimit.ts       # Fixed-window per-IP rate limiter for write/chat endpoints
+│   │   ├── session.ts         # HMAC-signed cookie session & analyst resolution
+│   │   └── validation.ts      # Zod request-body schemas for API routes
 │   └── types/rag.ts           # Shared stream & trace/citation types
 ├── .env.example
 ├── package.json
@@ -136,10 +140,25 @@ npx tsx scripts/eval.ts
 
 ## Session & Thread Scoping
 
-- Session state is managed via an `HttpOnly`, `SameSite=Lax` cookie (`filingdesk_analyst_id`) resolved on the server in `src/lib/session.ts` and exposed through `/api/session`.
+- Session state is managed via an `HttpOnly`, `SameSite=Lax` cookie (`filingdesk_analyst_id`) resolved on the server in `src/lib/session.ts` and exposed through `/api/session`. The cookie value is HMAC-SHA256 signed (`userId.signature`) using `SESSION_SECRET`; unsigned or tampered cookie values are rejected cleanly and fall back to the seeded Demo Analyst profile. `SESSION_SECRET` is required in production; in non-production a local dev secret is used only when `SESSION_SECRET` is unset.
+- **No profile takeover**: analyst mode (`POST /api/session` with `mode=analyst`) always provisions a **fresh** user profile. An existing account is never reused or switched into solely because an email matches, so an analyst cannot hijack another user's account by supplying their email.
 - Chat threads (`chats`) and messages (`messages`) are scoped to the active session user's `userId`, while preserving one-click access to the seeded **Demo Analyst** profile.
 
+## Input Validation & Rate Limiting
+
+- All JSON request bodies on write/chat endpoints are validated with `zod` schemas (`src/lib/validation.ts`): bounded query length (max 2,000 chars), tickers restricted to 1–5 uppercase letters, fiscal years bounded to 1900–2100, UUID chat ids, and required analyst name in analyst mode. Invalid bodies return `400` with field-level details instead of raw casts or 500s.
+- A lightweight fixed-window per-client-IP rate limiter (`src/lib/rateLimit.ts`) guards write/chat endpoints (`POST /api/chat`, `POST /api/chats`, `DELETE /api/chats`, `POST /api/session`) at 20 requests per minute per IP, returning `429` with a `Retry-After` header to protect Gemini and Neon usage during public testing. Limiter state is in-memory and per serverless instance, not shared across functions.
+
 ---
+
+## Known Scope & Limitations
+
+- **Environment**: requires a Neon Postgres instance with `pgvector` enabled (`DATABASE_URL`) and a Google Gemini API key (`GEMINI_API_KEY`). The app fails fast if either is missing at runtime.
+- **Session cookie secret**: `SESSION_SECRET` is required in production; without it the app refuses to sign session cookies (fail-closed). In development a local dev fallback is used only when the variable is unset.
+- **Rate limiting**: the limiter is in-memory per serverless instance. On platforms like Vercel where functions run across many instances, limits are per-instance, not globally shared.
+- **Evaluation**: `scripts/eval.ts` measures retrieval quality (chunk ranking, low-score refusal) against seeded demo filings with live Gemini embedding calls. It does not grade end-to-end LLM answers, and results vary with the indexed corpus.
+- **Refusal behavior**: unanswerable queries are refused fail-closed at the answer-validation stage; retrieval-level scoring only heuristically flags low-evidence cases in the eval harness.
+- **Tests**: the vitest suite mocks the database and external services; no real Neon or Gemini calls are made during `npm test`.
 
 ## Deployment (Vercel + Neon)
 
