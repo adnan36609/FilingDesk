@@ -68,6 +68,26 @@ export async function retrieveHybridChunks(
   const vectorLiteral = `[${queryEmbedding.join(",")}]`;
   const isHybrid = mode === "hybrid";
 
+  /**
+   * Vector index plan note (documented honestly; not tunable without a live DB):
+   *
+   * The query below uses CTEs (`filtered_chunks`, `vec_ranked`, `fts_ranked`,
+   * `fused`). On a small indexed corpus the Postgres planner may choose a
+   * sequential scan over the filtered chunks rather than the `pgvector` HNSW
+   * index, because:
+   *   - `ROW_NUMBER() OVER (ORDER BY embedding <=> ...)` ranks every row in
+   *     `filtered_chunks`, which can force materialization of the filtered set
+   *     before ranking — preventing the HNSW nearest-neighbor shortcut.
+   *   - The ticker/fiscalYear `WHERE` filter lives in `filtered_chunks`; whether
+   *     the planner pushes it into an index scan depends on corpus size and
+   *     statistics.
+   *
+   * The README qualification mirrors this: the HNSW index exists on
+   * `chunks(embedding)` and is usable for `ORDER BY embedding <=> ? LIMIT k`,
+   * but its actual selection is planner/data-dependent and should be verified
+   * with `EXPLAIN ANALYZE` against the production corpus.
+   */
+
   const filterClauses = [sql`1 = 1`];
   if (ticker && ticker !== "ALL") {
     filterClauses.push(sql`c.ticker = ${ticker.toUpperCase()}`);

@@ -220,7 +220,7 @@ const EVAL_QUESTIONS: EvalCase[] = [
     expectedPhrases: ["133,050", "81,453", "128,528"],
   },
 
-  // Unanswerable / out-of-scope queries (5)
+  // Unanswerable / out-of-scope queries (12)
   {
     id: "Q21",
     category: "unanswerable",
@@ -276,10 +276,188 @@ const EVAL_QUESTIONS: EvalCase[] = [
     expectedPhrases: [],
     shouldRefuse: true,
   },
+  {
+    id: "Q26",
+    category: "unanswerable",
+    query: "What is Apple's projected revenue for fiscal 2026?",
+    ticker: "AAPL",
+    fiscalYear: 2025,
+    expectedTickers: [],
+    expectedSections: [],
+    expectedPhrases: [],
+    shouldRefuse: true,
+  },
+  {
+    id: "Q27",
+    category: "unanswerable",
+    query: "What was Tesla's total revenue in FY2025?",
+    ticker: null,
+    fiscalYear: 2025,
+    expectedTickers: [],
+    expectedSections: [],
+    expectedPhrases: [],
+    shouldRefuse: true,
+  },
+  {
+    id: "Q28",
+    category: "unanswerable",
+    query: "What is the CEO-to-median-employee pay ratio at Microsoft in FY2025?",
+    ticker: "MSFT",
+    fiscalYear: 2025,
+    expectedTickers: [],
+    expectedSections: [],
+    expectedPhrases: [],
+    shouldRefuse: true,
+  },
+  {
+    id: "Q29",
+    category: "unanswerable",
+    query: "How many full-time employees does NVIDIA have as of FY2025?",
+    ticker: "NVDA",
+    fiscalYear: 2025,
+    expectedTickers: [],
+    expectedSections: [],
+    expectedPhrases: [],
+    shouldRefuse: true,
+  },
+  {
+    id: "Q30",
+    category: "unanswerable",
+    query: "What was Apple's quarterly revenue in Q1 2026?",
+    ticker: "AAPL",
+    fiscalYear: 2025,
+    expectedTickers: [],
+    expectedSections: [],
+    expectedPhrases: [],
+    shouldRefuse: true,
+  },
+
+  // Harder factual lookups (exact figures, 4)
+  {
+    id: "Q31",
+    category: "factual",
+    query: "What was Apple's total net sales in fiscal 2025?",
+    ticker: "AAPL",
+    fiscalYear: 2025,
+    expectedTickers: ["AAPL"],
+    expectedSections: ["ITEM 7. MD&A"],
+    expectedPhrases: ["391,035"],
+  },
+  {
+    id: "Q32",
+    category: "factual",
+    query: "What is NVIDIA's GAAP gross margin as a percentage of revenue in fiscal 2025?",
+    ticker: "NVDA",
+    fiscalYear: 2025,
+    expectedTickers: ["NVDA"],
+    expectedSections: ["ITEM 7. MD&A"],
+    expectedPhrases: ["75.0%"],
+  },
+  {
+    id: "Q33",
+    category: "factual",
+    query: "What were Microsoft's total operating expenses in FY2025?",
+    ticker: "MSFT",
+    fiscalYear: 2025,
+    expectedTickers: ["MSFT"],
+    expectedSections: ["ITEM 7. MD&A"],
+    expectedPhrases: ["153,196"],
+  },
+  {
+    id: "Q34",
+    category: "factual",
+    query: "What were Apple's key supply chain and component risks in FY2025?",
+    ticker: "AAPL",
+    fiscalYear: 2025,
+    expectedTickers: ["AAPL"],
+    expectedSections: ["ITEM 1A. RISK FACTORS"],
+    expectedPhrases: ["tariffs", "supply chain"],
+  },
+
+  // Financial table lookups and paraphrases (4)
+  {
+    id: "Q35",
+    category: "table",
+    query: "How much did Apple iPhone net sales grow year over year in FY2025?",
+    ticker: "AAPL",
+    fiscalYear: 2025,
+    expectedTickers: ["AAPL"],
+    expectedSections: ["ITEM 7. MD&A"],
+    expectedPhrases: ["209,586", "+4.2%"],
+  },
+  {
+    id: "Q36",
+    category: "table",
+    query: "What portion of NVIDIA's fiscal 2025 revenue came from Data Center?",
+    ticker: "NVDA",
+    fiscalYear: 2025,
+    expectedTickers: ["NVDA"],
+    expectedSections: ["ITEM 7. MD&A"],
+    expectedPhrases: ["115,186", "130,497"],
+  },
+  {
+    id: "Q37",
+    category: "table",
+    query: "Compare Microsoft Intelligent Cloud and Productivity and Business Processes revenue in FY2025.",
+    ticker: "MSFT",
+    fiscalYear: 2025,
+    expectedTickers: ["MSFT"],
+    expectedSections: ["ITEM 7. MD&A"],
+    expectedPhrases: ["106,260", "120,810"],
+  },
+  {
+    id: "Q38",
+    category: "table",
+    query: "What was Apple Wearables, Home and Accessories revenue and YoY change in FY2025?",
+    ticker: "AAPL",
+    fiscalYear: 2025,
+    expectedTickers: ["AAPL"],
+    expectedSections: ["ITEM 7. MD&A"],
+    expectedPhrases: ["35,464", "-4.2%"],
+  },
+
+  // Cross-company comparisons (3)
+  {
+    id: "Q39",
+    category: "cross_section",
+    query: "Which company had the highest GAAP gross margin in FY2025: Apple, NVIDIA, or Microsoft?",
+    ticker: null,
+    fiscalYear: 2025,
+    expectedTickers: ["AAPL", "NVDA", "MSFT"],
+    expectedSections: ["ITEM 7. MD&A"],
+    expectedPhrases: ["75.0%"],
+  },
+  {
+    id: "Q40",
+    category: "cross_section",
+    query: "Compare Apple's and Microsoft's FY2025 net income.",
+    ticker: null,
+    fiscalYear: 2025,
+    expectedTickers: ["AAPL", "MSFT"],
+    expectedSections: ["ITEM 8. FINANCIAL STATEMENTS"],
+    expectedPhrases: ["112,010", "101,832"],
+  },
+  {
+    id: "Q41",
+    category: "cross_section",
+    query: "Compare Data Center and Intelligent Cloud revenue across filings in FY2025.",
+    ticker: null,
+    fiscalYear: 2025,
+    expectedTickers: ["NVDA", "MSFT"],
+    expectedSections: ["ITEM 7. MD&A"],
+    expectedPhrases: ["115,186", "106,260"],
+  },
 ];
+
+interface CategoryResult {
+  count: number;
+  hits: number;
+  score: number;
+}
 
 interface ModeSummary {
   mode: "vector_only" | "hybrid";
+  totalN: number;
   answerableCount: number;
   recallAt5: number;
   mrr: number;
@@ -288,7 +466,8 @@ interface ModeSummary {
   avgEmbeddingMs: number;
   avgSearchMs: number;
   avgTotalMs: number;
-  misses: { id: string; query: string; reason: string }[];
+  categoryResults: Record<string, CategoryResult>;
+  misses: { id: string; query: string; category: string; reason: string }[];
 }
 
 function scoreAnswerableCase(
@@ -400,9 +579,18 @@ async function runMode(
   let embedSum = 0;
   let searchSum = 0;
   let totalSum = 0;
-  const misses: { id: string; query: string; reason: string }[] = [];
+  const misses: { id: string; query: string; category: string; reason: string }[] = [];
+
+  const categoryStats: Record<
+    string,
+    { count: number; hits: number }
+  > = {};
 
   for (const item of EVAL_QUESTIONS) {
+    const cat = categoryStats[item.category] ?? { count: 0, hits: 0 };
+    cat.count++;
+    categoryStats[item.category] = cat;
+
     const res = await retrieveHybridChunks({
       query: item.query,
       ticker: item.ticker,
@@ -419,10 +607,12 @@ async function runMode(
       const check = scoreUnanswerableCase(res.citations);
       if (check.refusedCleanly) {
         cleanRefusals++;
+        cat.hits++;
       } else {
         misses.push({
           id: item.id,
           query: item.query,
+          category: item.category,
           reason: check.reason ?? "Borderline retrieval score",
         });
       }
@@ -431,10 +621,12 @@ async function runMode(
       if (score.hit) {
         hits++;
         rrSum += score.reciprocalRank;
+        cat.hits++;
       } else {
         misses.push({
           id: item.id,
           query: item.query,
+          category: item.category,
           reason: score.reason ?? "Missed top-5",
         });
       }
@@ -443,8 +635,18 @@ async function runMode(
 
   const totalQueries = EVAL_QUESTIONS.length;
 
+  const categoryResults: Record<string, CategoryResult> = {};
+  for (const [cat, stats] of Object.entries(categoryStats)) {
+    categoryResults[cat] = {
+      count: stats.count,
+      hits: stats.hits,
+      score: Number((stats.hits / stats.count).toFixed(4)),
+    };
+  }
+
   return {
     mode,
+    totalN: totalQueries,
     answerableCount: answerableCases.length,
     recallAt5: Number((hits / answerableCases.length).toFixed(4)),
     mrr: Number((rrSum / answerableCases.length).toFixed(4)),
@@ -453,6 +655,7 @@ async function runMode(
     avgEmbeddingMs: Math.round(embedSum / totalQueries),
     avgSearchMs: Math.round(searchSum / totalQueries),
     avgTotalMs: Math.round(totalSum / totalQueries),
+    categoryResults,
     misses,
   };
 }
@@ -460,32 +663,58 @@ async function runMode(
 async function main() {
   const { retrieveHybridChunks } = await import("../src/lib/retrieval");
 
-  console.log(`Running FilingDesk 25-Question Evaluation Harness...\n`);
-
   const vectorSummary = await runMode("vector_only", retrieveHybridChunks);
   const hybridSummary = await runMode("hybrid", retrieveHybridChunks);
+
+  console.log(
+    `Running FilingDesk ${vectorSummary.totalN}-Question Evaluation Harness...\n`
+  );
 
   console.log("=== BENCHMARK SUMMARY ===");
   console.table([
     {
       Mode: "Vector-Only",
+      "Total N": vectorSummary.totalN,
       "Recall@5": `${(vectorSummary.recallAt5 * 100).toFixed(1)}%`,
       MRR: vectorSummary.mrr.toFixed(4),
-      "Low-Score Refusal": `${(vectorSummary.refusalAccuracy * 100).toFixed(1)}%`,
+      "Refusal Accuracy": `${(vectorSummary.refusalAccuracy * 100).toFixed(1)}%`,
       "Avg Embed (ms)": vectorSummary.avgEmbeddingMs,
       "Avg Search (ms)": vectorSummary.avgSearchMs,
       "Avg Total (ms)": vectorSummary.avgTotalMs,
     },
     {
       Mode: "Hybrid (RRF)",
+      "Total N": hybridSummary.totalN,
       "Recall@5": `${(hybridSummary.recallAt5 * 100).toFixed(1)}%`,
       MRR: hybridSummary.mrr.toFixed(4),
-      "Low-Score Refusal": `${(hybridSummary.refusalAccuracy * 100).toFixed(1)}%`,
+      "Refusal Accuracy": `${(hybridSummary.refusalAccuracy * 100).toFixed(1)}%`,
       "Avg Embed (ms)": hybridSummary.avgEmbeddingMs,
       "Avg Search (ms)": hybridSummary.avgSearchMs,
       "Avg Total (ms)": hybridSummary.avgTotalMs,
     },
   ]);
+
+  console.log("\n=== PER-CATEGORY METRICS ===");
+  const categories = Object.keys(vectorSummary.categoryResults);
+  for (const cat of categories) {
+    const v = vectorSummary.categoryResults[cat];
+    const h = hybridSummary.categoryResults[cat];
+    console.log(`\n-- ${cat.toUpperCase()} --`);
+    console.table([
+      {
+        Mode: "Vector-Only",
+        Count: v.count,
+        Hits: v.hits,
+        Score: v.score,
+      },
+      {
+        Mode: "Hybrid (RRF)",
+        Count: h.count,
+        Hits: h.hits,
+        Score: h.score,
+      },
+    ]);
+  }
 
   if (vectorSummary.misses.length > 0) {
     console.log("\n--- Vector-Only Misses / Notes ---");
