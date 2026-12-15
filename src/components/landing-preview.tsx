@@ -1,7 +1,7 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { AnimatePresence, motion } from "framer-motion";
+import { useEffect, useMemo, useState } from "react";
+import { AnimatePresence, motion, useReducedMotion } from "framer-motion";
 import { BookOpen, ShieldX } from "lucide-react";
 import { cn } from "@/lib/utils";
 
@@ -165,8 +165,12 @@ const SPECIMEN_QUERIES: SpecimenQuery[] = [
 ];
 
 export function LandingPreview() {
+  const reduceMotion = useReducedMotion();
   const [activeQueryId, setActiveQueryId] = useState(SPECIMEN_QUERIES[0].id);
   const [selectedCitationN, setSelectedCitationN] = useState(1);
+  const [userPaused, setUserPaused] = useState(false);
+  const [isHovered, setIsHovered] = useState(false);
+  const [isFocused, setIsFocused] = useState(false);
 
   const activeQuery = useMemo(
     () => SPECIMEN_QUERIES.find((q) => q.id === activeQueryId) ?? SPECIMEN_QUERIES[0],
@@ -180,19 +184,76 @@ export function LandingPreview() {
     [activeQuery, selectedCitationN]
   );
 
+  const isAutoCycling = !reduceMotion && !userPaused && !isHovered && !isFocused;
+
+  useEffect(() => {
+    if (!isAutoCycling) return;
+
+    const intervalId = window.setInterval(() => {
+      if (document.visibilityState !== "visible") return;
+      setActiveQueryId((currentId) => {
+        const index = SPECIMEN_QUERIES.findIndex((q) => q.id === currentId);
+        return SPECIMEN_QUERIES[(index + 1) % SPECIMEN_QUERIES.length].id;
+      });
+      setSelectedCitationN(1);
+    }, 3000);
+
+    return () => window.clearInterval(intervalId);
+  }, [isAutoCycling]);
+
   const handleSelectQuery = (id: string) => {
+    setUserPaused(true);
     setActiveQueryId(id);
     setSelectedCitationN(1);
   };
 
+  const handleSelectCitation = (n: number) => {
+    setUserPaused(true);
+    setSelectedCitationN(n);
+  };
+
+  const panelMotion = reduceMotion
+    ? {
+        initial: { opacity: 0 },
+        animate: { opacity: 1 },
+        exit: { opacity: 0 },
+        transition: { duration: 0.15, ease: "easeOut" as const },
+      }
+    : {
+        initial: { opacity: 0, y: 8 },
+        animate: { opacity: 1, y: 0 },
+        exit: { opacity: 0, y: -8 },
+        transition: { duration: 0.35, ease: "easeOut" as const },
+      };
+
   return (
-    <div className="overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md">
+    <div
+      className="overflow-hidden rounded-xl border bg-card shadow-sm transition-shadow hover:shadow-md"
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
+      onFocus={() => setIsFocused(true)}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+          setIsFocused(false);
+        }
+      }}
+    >
       {/* Panel header */}
       <div className="flex items-center justify-between border-b bg-muted/30 px-4 py-2.5">
-        <span className="font-mono text-[10px] font-semibold uppercase tracking-[0.18em] text-muted-foreground">
+        <span className="flex items-center gap-2 font-sans text-xs font-semibold text-foreground">
+          <span className="relative flex h-2 w-2 shrink-0" aria-hidden="true">
+            {!reduceMotion && (
+              <motion.span
+                className="absolute inline-flex h-full w-full rounded-full bg-emerald-500"
+                animate={{ scale: [1, 2.4], opacity: [0.55, 0] }}
+                transition={{ duration: 1.8, repeat: Infinity, ease: "easeOut" }}
+              />
+            )}
+            <span className="relative inline-flex h-2 w-2 rounded-full bg-emerald-500" />
+          </span>
           Live citation specimen
         </span>
-        <span className="font-mono text-[10px] font-medium uppercase tracking-[0.14em] text-primary">
+        <span className="font-mono text-[10px] font-medium text-primary">
           Hybrid RRF · k = 60
         </span>
       </div>
@@ -209,13 +270,24 @@ export function LandingPreview() {
               type="button"
               onClick={() => handleSelectQuery(q.id)}
               className={cn(
-                "flex-1 cursor-pointer border-r px-3 py-2.5 font-mono text-[11px] font-semibold tracking-wide transition-colors last:border-r-0",
+                "relative flex-1 cursor-pointer border-r px-3 py-2.5 font-sans text-xs font-semibold transition-colors last:border-r-0",
                 isActive
-                  ? "bg-background text-primary shadow-[inset_0_-2px_0_0_var(--primary)]"
+                  ? "bg-background text-primary"
                   : "bg-muted/20 text-muted-foreground hover:bg-muted/40 hover:text-foreground"
               )}
             >
               {q.tab}
+              {isActive &&
+                (reduceMotion ? (
+                  <span className="absolute inset-x-0 bottom-0 h-0.5 bg-primary" aria-hidden="true" />
+                ) : (
+                  <motion.span
+                    layoutId="specimen-tab-underline"
+                    className="absolute inset-x-0 bottom-0 h-0.5 bg-primary"
+                    transition={{ type: "spring", stiffness: 420, damping: 34 }}
+                    aria-hidden="true"
+                  />
+                ))}
             </button>
           );
         })}
@@ -225,15 +297,12 @@ export function LandingPreview() {
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={activeQuery.id}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            {...panelMotion}
             className="space-y-4"
           >
             {/* Question */}
             <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <p className="font-sans text-xs font-semibold text-muted-foreground">
                 Analyst question
               </p>
               <p className="mt-1 text-sm font-medium leading-snug text-foreground">
@@ -243,7 +312,7 @@ export function LandingPreview() {
 
             {/* Grounded answer with clickable citations */}
             <div>
-              <p className="font-mono text-[10px] font-semibold uppercase tracking-[0.16em] text-muted-foreground">
+              <p className="font-sans text-xs font-semibold text-muted-foreground">
                 Grounded answer — click a citation
               </p>
               <p className="mt-1.5 text-sm leading-relaxed text-foreground">
@@ -253,11 +322,14 @@ export function LandingPreview() {
                   }
                   const isSelected = selectedCitationN === segment.n;
                   return (
-                    <button
+                    <motion.button
                       key={idx}
                       type="button"
                       aria-pressed={isSelected}
-                      onClick={() => setSelectedCitationN(segment.n)}
+                      onClick={() => handleSelectCitation(segment.n)}
+                      animate={reduceMotion ? undefined : { scale: isSelected ? 1.08 : 1 }}
+                      whileTap={reduceMotion ? undefined : { scale: 0.92 }}
+                      transition={{ type: "spring", stiffness: 500, damping: 28 }}
                       className={cn(
                         "mx-0.5 inline-flex h-5 min-w-5 cursor-pointer items-center justify-center rounded border px-1 align-baseline font-mono text-[11px] font-semibold transition-colors",
                         isSelected
@@ -267,7 +339,7 @@ export function LandingPreview() {
                       title="Inspect source passage"
                     >
                       {segment.n}
-                    </button>
+                    </motion.button>
                   );
                 })}
               </p>
@@ -279,10 +351,7 @@ export function LandingPreview() {
         <AnimatePresence mode="wait" initial={false}>
           <motion.div
             key={`${activeQuery.id}-${selectedCitation.n}`}
-            initial={{ opacity: 0, y: 6 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -6 }}
-            transition={{ duration: 0.2, ease: "easeOut" }}
+            {...panelMotion}
           >
             <div className="rounded-lg border border-primary/30 bg-primary/[0.03] p-3.5">
               <div className="flex items-center gap-1.5 text-xs font-semibold">
@@ -303,7 +372,7 @@ export function LandingPreview() {
             {/* Retrieval trace readout */}
             <dl className="mt-3 grid grid-cols-4 divide-x rounded-lg border bg-muted/20 text-center">
               <div className="px-2 py-2.5">
-                <dt className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <dt className="font-sans text-[10px] font-medium text-muted-foreground">
                   Vector rank
                 </dt>
                 <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums">
@@ -311,7 +380,7 @@ export function LandingPreview() {
                 </dd>
               </div>
               <div className="px-2 py-2.5">
-                <dt className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <dt className="font-sans text-[10px] font-medium text-muted-foreground">
                   FTS rank
                 </dt>
                 <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums">
@@ -319,7 +388,7 @@ export function LandingPreview() {
                 </dd>
               </div>
               <div className="px-2 py-2.5">
-                <dt className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <dt className="font-sans text-[10px] font-medium text-muted-foreground">
                   RRF score
                 </dt>
                 <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums text-primary">
@@ -327,7 +396,7 @@ export function LandingPreview() {
                 </dd>
               </div>
               <div className="px-2 py-2.5">
-                <dt className="font-mono text-[9px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                <dt className="font-sans text-[10px] font-medium text-muted-foreground">
                   Retrieval
                 </dt>
                 <dd className="mt-0.5 font-mono text-sm font-bold tabular-nums">
@@ -339,7 +408,7 @@ export function LandingPreview() {
         </AnimatePresence>
 
         {/* Fail-closed footer note */}
-        <p className="flex items-start gap-1.5 border-t pt-3 text-[11px] leading-relaxed text-muted-foreground">
+        <p className="flex items-start gap-1.5 border-t pt-3 font-sans text-xs leading-relaxed text-muted-foreground">
           <ShieldX className="mt-px h-3.5 w-3.5 shrink-0 text-primary" />
           <span>
             Passages verbatim from indexed FY2025 chunks; ranks and RRF scores from live hybrid
