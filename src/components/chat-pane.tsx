@@ -371,8 +371,8 @@ export function ChatPane({
                   </h2>
                   <p className="relative max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
                     Answers are grounded in indexed filing passages with inline
-                    citations and fail-closed refusal when source evidence is
-                    insufficient.
+                    citations and refusal on insufficient evidence (citation
+                    validation).
                   </p>
                 </div>
 
@@ -434,7 +434,7 @@ export function ChatPane({
                         {msg.insufficientEvidence && (
                           <div className="flex items-center gap-2 rounded-md border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs font-medium text-amber-700 dark:text-amber-300">
                             <AlertTriangle className="h-4 w-4 shrink-0" />
-                            Fail-Closed Refusal: Insufficient grounded evidence in
+                            Refused — insufficient grounded evidence in
                             active filings
                           </div>
                         )}

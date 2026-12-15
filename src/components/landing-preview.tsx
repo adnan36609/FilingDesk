@@ -407,12 +407,13 @@ export function LandingPreview() {
           </motion.div>
         </AnimatePresence>
 
-        {/* Fail-closed footer note */}
+        {/* Citation-validation footer note */}
         <p className="flex items-start gap-1.5 border-t pt-3 font-sans text-xs leading-relaxed text-muted-foreground">
           <ShieldX className="mt-px h-3.5 w-3.5 shrink-0 text-primary" />
           <span>
             Passages verbatim from indexed FY2025 chunks; ranks and RRF scores from live hybrid
-            retrieval. Unsupported claims are refused fail-closed.
+            retrieval. Answers without sufficient evidence are refused after
+            citation validation.
           </span>
         </p>
       </div>

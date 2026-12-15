@@ -24,7 +24,7 @@ const jetbrainsMono = JetBrains_Mono({
 export const metadata: Metadata = {
   title: "FilingDesk — SEC 10-K Research Workstation",
   description:
-    "Grounded SEC Form 10-K research workstation powered by hybrid pgvector + FTS retrieval and fail-closed citations.",
+    "Grounded SEC Form 10-K research workstation powered by hybrid pgvector + FTS retrieval and citation validation with refusal on insufficient evidence.",
 };
 
 export const viewport: Viewport = {

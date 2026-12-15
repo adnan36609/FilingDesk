@@ -50,8 +50,8 @@ const PIPELINE_STAGES = [
   },
   {
     index: "03",
-    title: "Inline Citation Stripping & Fail-Closed Refusal",
-    body: "Every factual claim cites its passage inline as [1]..[N]. Out-of-range markers are stripped mid-stream, and the validator refuses deterministically when evidence is insufficient. The source drawer exposes passage, neighbors, ranks, and latency.",
+    title: "Citation Validation & Refusal on Insufficient Evidence",
+    body: "Every factual claim cites its passage inline as [1]..[N]. Out-of-range markers are stripped mid-stream, and citation validation refuses the answer when evidence is insufficient (heuristic marker/evidence checks, not semantic verification). The source drawer exposes passage, neighbors, ranks, and latency.",
     spec: "NDJSON streaming · source drawer inspection",
   },
 ];
@@ -125,7 +125,7 @@ export default function LandingPage() {
                 FilingDesk embeds filings as 768-d <span className="font-mono text-[0.92em] text-foreground">pgvector</span> HNSW
                 vectors and PostgreSQL <span className="font-mono text-[0.92em] text-foreground">tsvector</span>/GIN full-text,
                 fuses both rankings with weighted Reciprocal Rank Fusion (<span className="font-mono text-[0.92em] text-foreground">k = 60</span>),
-                and answers with inline source citations — refusing fail-closed when evidence is
+                and answers with inline source citations — refusing when evidence is
                 insufficient.
               </p>
 

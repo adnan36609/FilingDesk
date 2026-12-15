@@ -6,7 +6,7 @@ import {
 } from "@/lib/citations";
 
 describe("validateCitations", () => {
-    it("refuses fail-closed when hasEvidence is false or maxCitations <= 0", () => {
+    it("refuses when hasEvidence is false or maxCitations <= 0", () => {
         const noEvidence = validateCitations("Revenue grew 15% [1].", 3, false);
         expect(noEvidence.shouldRefuse).toBe(true);
         expect(noEvidence.sanitizedText).toBe(INSUFFICIENT_EVIDENCE_MESSAGE);

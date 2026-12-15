@@ -122,7 +122,7 @@ export async function POST(req: NextRequest) {
                 });
 
                 // Conversational greetings / thanks: reply helpfully without
-                // running retrieval or tripping the fail-closed refusal.
+                // running retrieval or tripping the insufficient-evidence refusal.
                 const conversationalKind = classifyConversational(query);
                 if (conversationalKind) {
                     const responseText =

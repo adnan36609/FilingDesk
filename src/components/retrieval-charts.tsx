@@ -371,7 +371,9 @@ export function RetrievalComparisonChart() {
           Retrieval-level refusal accuracy <span className="font-mono tabular-nums">0%</span>:
           top-1 RRF on out-of-scope queries exceeds the{" "}
           <span className="font-mono tabular-nums">0.014</span> harness proxy threshold;
-          production refusal is generation-grounded fail-closed.
+          production refusal is citation validation with refusal on
+          insufficient evidence (heuristic marker/evidence checks, not
+          semantic verification).
         </p>
       </figcaption>
     </figure>

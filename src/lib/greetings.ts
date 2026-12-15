@@ -3,8 +3,9 @@
  *
  * Simple greetings ("hello", "hi") and thanks ("thank you") should get a
  * concise, helpful reply explaining how to query the indexed 10-K filings —
- * without running hybrid retrieval and without tripping the fail-closed
- * "insufficient grounded evidence" refusal reserved for substantive queries.
+ * without running hybrid retrieval and without tripping the
+ * "insufficient grounded evidence" refusal (citation validation) reserved
+ * for substantive queries.
  */
 
 export type ConversationalKind = "greeting" | "thanks" | "ack";

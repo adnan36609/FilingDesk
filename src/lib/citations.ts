@@ -1,3 +1,15 @@
+/**
+ * Citation validation with refusal on insufficient evidence.
+ *
+ * Heuristic, marker-level checks only: the retrieval evidence flag, that
+ * every [n] marker is in range (1..maxCitations), and that at least one
+ * valid citation survives (or the model itself reported insufficient
+ * evidence). Out-of-range markers are stripped; when evidence is absent
+ * or no valid citation remains, the answer is replaced with
+ * INSUFFICIENT_EVIDENCE_MESSAGE. This guarantees citation form and
+ * evidence presence — it does not semantically verify that cited
+ * passages support each claim.
+ */
 export const INSUFFICIENT_EVIDENCE_MESSAGE =
     "Insufficient evidence in the indexed filings to answer this question reliably. Please refine your query or adjust the ticker/fiscal year filters.";
 
