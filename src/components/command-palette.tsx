@@ -6,6 +6,8 @@ import {
   BarChart2,
   Calendar,
   Download,
+  Home,
+  Monitor,
   Moon,
   Plus,
   Search,
@@ -27,6 +29,7 @@ interface CommandPaletteProps {
   canExport: boolean;
   isDark: boolean;
   onToggleTheme: () => void;
+  navigateTo?: (href: string) => void;
 }
 
 export function CommandPalette({
@@ -43,6 +46,7 @@ export function CommandPalette({
   canExport,
   isDark,
   onToggleTheme,
+  navigateTo,
 }: CommandPaletteProps) {
   useEffect(() => {
     const down = (e: KeyboardEvent) => {
@@ -88,6 +92,28 @@ export function CommandPalette({
             <Command.Empty className="py-6 text-center text-xs text-muted-foreground">
               No matching workstation commands.
             </Command.Empty>
+
+            {navigateTo && (
+              <Command.Group
+                heading="Navigation"
+                className="px-1 py-1 text-[11px] font-semibold text-muted-foreground"
+              >
+                <Command.Item
+                  onSelect={() => runAndClose(() => navigateTo("/workspace"))}
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-xs text-foreground aria-selected:bg-muted"
+                >
+                  <Monitor className="h-3.5 w-3.5 text-primary" />
+                  <span>Open Research Workspace</span>
+                </Command.Item>
+                <Command.Item
+                  onSelect={() => runAndClose(() => navigateTo("/"))}
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-2.5 py-2 text-xs text-foreground aria-selected:bg-muted"
+                >
+                  <Home className="h-3.5 w-3.5 text-muted-foreground" />
+                  <span>Go to Landing Page</span>
+                </Command.Item>
+              </Command.Group>
+            )}
 
             <Command.Group
               heading="Workspace Actions"
